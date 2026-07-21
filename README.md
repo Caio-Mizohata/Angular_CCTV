@@ -1,5 +1,4 @@
 # Angular CCTV
-
 Aplicação de monitoramento de câmeras em tempo real para redes locais.
 
 ## Funcionalidades

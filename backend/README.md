@@ -6,7 +6,6 @@ Backend FastAPI para streaming de vídeo RTSP de câmeras DVR via WebSocket para
 
 - **FastAPI** - Framework web assíncrono
 - **Uvicorn** - Servidor ASGI
-- **OpenCV** - Processamento de vídeo RTSP
 - **WebSockets** - Streaming em tempo real
 - **OpenCV** - Captura e processamento de frames RTSP
 - **python-dotenv** - Gerenciamento de variáveis de ambiente
@@ -74,7 +73,7 @@ pip install -r requirements.txt
 
 ```bash
 # Desenvolvimento (com auto-reload)
-uvicorn src.app:app --reload --host 127.0.0.1 --port 8000
+uvicorn app:app --app-dir src --reload --host 127.0.0.1 --port 8000
 
 # Ou direto pelo Python
 python src/app.py
@@ -93,6 +92,9 @@ ws://127.0.0.1:8000/ws/camera/{camera_id}
 - `camera_id`: ID do canal configurado no `.env` (ex: `1`, `2`)
 - Envia frames JPEG via `WebSocket.send_bytes()`
 - Conexão mantida aberta via `receive_text()` (heartbeat)
+- Variáveis `channel_N` permitem configurar canais adicionais sem alterar o backend.
+- Falhas de captura encerram o WebSocket com código `1011`, permitindo reconexão pelo frontend.
+- Clientes lentos têm prazo de 5 segundos por envio; frames intermediários são descartados para evitar acúmulo.
 
 ### Fluxo de Dados
 
@@ -116,13 +118,15 @@ urls[channel] = f"rtsp://usuario:senha@ip_do_dvr:554/cam/realmonitor?channel={ch
 urls[channel] = f"rtsp://usuario:senha@ip_do_dvr:554/{channel}/"
 ```
 
-### Ajustes personalizados para resolução do frame
+### Ajustes personalizados para resolução do frame (Tamanho de Captura)
 
-Em `src/services/camera_service.py`:
+- **No Backend (`src/services/camera_service.py`):** Os frames RTSP são redimensionados por padrão para **`640x480`**:
 
 ```python
-frame = cv2.resize(frame, (640, 480))  # Altere largura/altura
+frame = cv2.resize(frame, (640, 480))  # Altere largura/altura da captura no backend
 ```
+
+- **No Frontend (`frontend/src/app/core/constants/camera.constants.ts`):** O `<canvas>` de cada card possui tamanho **`640x360` (`16:9`)** e renderiza o frame recebido preenchendo toda a área do card.
 
 ### Qualidade JPEG
 
@@ -153,7 +157,7 @@ _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 70])  # 0-100
 
 ## 📝 Logs
 
-Logs são configurados via `logging.basicConfig(level=logging.INFO)` em `camera_service.py` e `RTSP.py`. Ajuste para `DEBUG` para mais detalhes.
+Logs são configurados via `logging.basicConfig(level=logging.INFO)` em `camera_service.py`. Ajuste para `DEBUG` para mais detalhes. As mensagens da aplicação não incluem a URL RTSP com credenciais.
 
 ## 🔗 Frontend
 

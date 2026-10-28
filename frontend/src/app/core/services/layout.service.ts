@@ -1,4 +1,4 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 import { DEFAULT_CAMERAS } from '../constants/camera.constants';
 import { LayoutMode } from '../models/layout-mode.model';
@@ -10,7 +10,6 @@ export class LayoutService {
 
   readonly layoutMode = this.currentLayoutMode.asReadonly();
   readonly focusedCameraId = this.selectedCameraId.asReadonly();
-  readonly isFocusMode = computed(() => this.layoutMode() === 'focus-1x1');
 
   setLayoutMode(mode: LayoutMode): void {
     this.currentLayoutMode.set(mode);

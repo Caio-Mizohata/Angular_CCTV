@@ -8,12 +8,12 @@ export class ClockService {
   readonly time = computed(() => this.formatTime(this.now()));
 
   constructor() {
-    const intervalId = window.setInterval(() => {
+    const intervalId = setInterval(() => {
       this.now.set(new Date());
     }, 1000);
 
     this.destroyRef.onDestroy(() => {
-      window.clearInterval(intervalId);
+      clearInterval(intervalId);
     });
   }
 

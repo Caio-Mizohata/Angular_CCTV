@@ -16,5 +16,6 @@ async def camera_stream(websocket: WebSocket, camera_id: str):
         while True:
             await websocket.receive_text()  # Mantém a conexão aberta
     except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
         rtsp_protocol.disconnect(websocket, camera_id)
-        

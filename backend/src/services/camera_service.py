@@ -12,53 +12,67 @@ class CameraService:
     def __init__(self, camera_id: str, rtsp_url: str):
         self.camera_id = camera_id
         self.rtsp_url = rtsp_url
-        self.cap = None
 
     async def broadcast(self, data: bytes, conexoes: set[WebSocket], on_disconnect: Callable):
         """Método interno para enviar os frames para os websockets."""
         # Itera sobre uma cópia da lista de conexões
         for connection in list(conexoes):
             try:
-                await connection.send_bytes(data)
+                await asyncio.wait_for(connection.send_bytes(data), timeout=5)
             except Exception:
                 # Se a conexão cair no meio do envio, avisa o Protocolo para removê-la
-                on_disconnect(connection, self.camera_id)
+                await self.close_connections({connection}, on_disconnect)
+
+    async def close_connections(self, conexoes: set[WebSocket], on_disconnect: Callable):
+        """Encerra os clientes quando a captura falha, permitindo reconexão."""
+        connections = list(conexoes)
+        for connection in connections:
+            on_disconnect(connection, self.camera_id)
+        for connection in connections:
+            try:
+                await asyncio.wait_for(connection.close(code=1011), timeout=5)
+            except Exception:
+                logger.debug("Conexão já encerrada para câmera %s", self.camera_id)
 
     def start_capture(self, conexoes: set[WebSocket], loop: asyncio.AbstractEventLoop, stop_event: threading.Event, on_disconnect: Callable):
-        """Inicia a captura e faz o broadcast direto do serviço."""
-        if not self.rtsp_url:
-            logger.error(f"URL RTSP inválida para a câmera {self.camera_id}: {self.rtsp_url!r}")
-            return
-        
-        # Tenta abrir a câmera usando OpenCV
-        self.cap = cv2.VideoCapture(self.rtsp_url)
-        
-        if not self.cap.isOpened():
-            logger.error(f"Não foi possível abrir a câmera {self.camera_id} com URL {self.rtsp_url}")
-            return
+        """Captura frames sem acumular envios quando o cliente está lento."""
+        cap = None
+        pending_send = None
+        try:
+            cap = cv2.VideoCapture(self.rtsp_url)
+            if not cap.isOpened():
+                logger.error("Não foi possível abrir a câmera %s", self.camera_id)
+                return
 
-        logger.info(f"Captura iniciada para câmera {self.camera_id}")
+            logger.info("Captura iniciada para câmera %s", self.camera_id)
+            while not stop_event.is_set() and not loop.is_closed():
+                ret, frame = cap.read()
+                if not ret:
+                    logger.warning("Falha ao ler frame da câmera %s", self.camera_id)
+                    break
 
-        # Loop de captura e broadcast
-        while not stop_event.is_set():
-            ret, frame = self.cap.read()
-            if not ret:
-                logger.warning(f"Falha ao ler frame da câmera {self.camera_id}")
-                break
-            
-            # Processamento da imagem
-            frame = cv2.resize(frame, (640, 480))
-            _, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-            data = buffer.tobytes()
-            
-            # Dispara o broadcast assíncrono dentro da thread do asyncio
-            if loop and not loop.is_closed() and conexoes:
-                asyncio.run_coroutine_threadsafe(
-                    self.broadcast(data, conexoes, on_disconnect), 
-                    loop
+                # Continua lendo o RTSP, mas descarta frames enquanto há envio pendente.
+                if pending_send is not None and not pending_send.done():
+                    continue
+
+                frame = cv2.resize(frame, (640, 480))
+                encoded, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                if not encoded:
+                    continue
+
+                pending_send = asyncio.run_coroutine_threadsafe(
+                    self.broadcast(buffer.tobytes(), conexoes, on_disconnect), loop
                 )
-
-        if self.cap:
-            self.cap.release()
-        logger.info(f"Captura encerrada para câmera {self.camera_id}")
-        
+        except cv2.error:
+            # Exceções do OpenCV podem incluir a URL com credenciais.
+            logger.error("Erro de captura na câmera %s", self.camera_id)
+        finally:
+            if pending_send is not None:
+                pending_send.cancel()
+            if cap is not None:
+                cap.release()
+            if not stop_event.is_set() and not loop.is_closed():
+                asyncio.run_coroutine_threadsafe(
+                    self.close_connections(conexoes, on_disconnect), loop
+                )
+            logger.info("Captura encerrada para câmera %s", self.camera_id)

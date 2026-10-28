@@ -4,14 +4,16 @@ Aplicação de monitoramento de câmeras em tempo real para redes locais.
 
 ## Funcionalidades
 
-- Streaming RTSP de cameras/DVR para o navegador.
-- Backend FastAPI com endpoint WebSocket por camera.
-- Captura de video com OpenCV em thread dedicada por canal ativo.
-- Broadcast do mesmo stream para multiplos clientes conectados.
-- Frontend Angular com dashboard CCTV responsivo.
-- Cards com status, FPS, ultimo frame recebido e modo de foco.
-- Reconnect com backoff e keepalive no WebSocket.
-- Configuracao de cameras por variaveis de ambiente.
+- Streaming RTSP de câmeras/DVR para o navegador em tempo real.
+- Backend FastAPI com endpoint WebSocket por câmera e compartilhamento de captura (`broadcast`) entre múltiplos clientes conectados.
+- Captura de vídeo com OpenCV em thread dedicada por canal ativo, com descarte de frames pendentes para evitar acúmulo de latência em clientes lentos.
+- Codificação segura de credenciais RTSP (`URL encoding`) e suporte dinâmico a múltiplos canais (`channel_N`) via `.env`.
+- Frontend Angular 21 (Standalone + Signals + OnPush) com dashboard CCTV responsivo e acessível (ARIA).
+- Alternância instantânea entre os modos **Grade (2x2)** e **Foco (1x1)** via CSS Grid, preservando as instâncias dos cards e mantendo as conexões WebSocket ativas sem interrupção de vídeo.
+- Renderização de vídeo em `<canvas>` otimizada com `createImageBitmap` e contexto 2D sem canal alfa (`{ alpha: false }`), preenchendo integralmente a área `640x360` (16:9) do card.
+- Feedback visual detalhado de estado por câmera (`Ao vivo`, `Conectando...`, `Reconectando X/4`, `Sem sinal`, `Câmera inativa`).
+- Reconexão automática com backoff exponencial (interrompida imediatamente em canais não configurados — código `1008`) e keepalive (`ping`) periódico no WebSocket.
+- Testes unitários automatizados no frontend (`Vitest`).
 
 ## Stack
 
@@ -34,13 +36,14 @@ Aplicação de monitoramento de câmeras em tempo real para redes locais.
 
 ## Como funciona
 
-1. O frontend conecta em `ws://localhost:8000/ws/camera/{camera_id}`.
-2. O backend valida o `camera_id` contra as cameras configuradas no `.env`.
-3. Para a primeira conexao de uma camera, o backend inicia uma thread de captura RTSP.
-4. O OpenCV le frames do DVR, redimensiona para `640x480` e codifica em JPEG.
-5. Os bytes JPEG sao enviados pelo WebSocket para todos os clientes daquela camera.
-6. O frontend recebe os blobs, cria bitmaps e desenha os frames em um `<canvas>`.
-7. Quando nao ha mais clientes para uma camera, a captura e encerrada.
+1. O frontend conecta em `ws://localhost:8000/ws/camera/{camera_id}` apenas para as câmeras com `streamEnabled: true`.
+2. O backend valida o `camera_id` contra os canais configurados no `.env` (fechando com código `1008` caso o canal não exista ou `1011` em erro de configuração).
+3. Para a primeira conexão de uma câmera, o backend inicia uma thread dedicada de captura RTSP.
+4. O OpenCV lê os frames do DVR, redimensiona na captura do **backend para `640x480`** e codifica em JPEG (descartando envios intermediários caso o envio anterior ainda esteja em andamento).
+5. Os bytes JPEG são enviados pelo WebSocket para todos os clientes conectados àquela câmera.
+6. O **frontend** recebe os blobs binários, gera `ImageBitmap` de forma assíncrona e desenha o frame preenchendo todo o **`<canvas>` de `640x360` (proporção 16:9)** do card da câmera.
+7. Quando o usuário alterna entre os modos **Grade (2x2)** e **Foco (1x1)**, o layout é reorganizado via CSS Grid sem destruir os componentes, mantendo os streams abertos continuamente.
+8. Quando não há mais clientes conectados a uma câmera, a thread de captura RTSP é encerrada automaticamente.
 
 ## Estrutura
 
@@ -60,7 +63,16 @@ Aplicação de monitoramento de câmeras em tempo real para redes locais.
     |-- package.json
     `-- src/app/
         |-- core/
+        |   |-- constants/
+        |   |-- models/
+        |   `-- services/
         `-- features/monitoring/
+            |-- monitoring.page.*
+            `-- components/
+                |-- command-header/
+                |-- monitoring-toolbar/
+                |-- camera-grid/
+                `-- camera-card/
 ```
 
 ## Pré-requisitos
@@ -198,6 +210,13 @@ export const DEFAULT_CAMERAS = [
 
 O `id` precisa bater com o canal configurado no backend. Se `streamEnabled` estiver como `false`, o card aparece como canal inativo e nao tenta abrir o WebSocket.
 
+## Tamanhos de Tela de Captura (Backend vs Frontend)
+
+| Camada | Dimensão Padrão | Proporção | Onde Configurar | Comportamento |
+|--------|-----------------|-----------|-----------------|---------------|
+| **Backend (Captura OpenCV)** | **`640x480`** | `4:3` | `backend/src/services/camera_service.py` (`cv2.resize(frame, (640, 480))`) | Redimensiona o frame bruto do RTSP antes de comprimir em JPEG para transmissão via WebSocket. |
+| **Frontend (Canvas do Card)** | **`640x360`** | `16:9` | `frontend/src/app/core/constants/camera.constants.ts` (`CAMERA_CANVAS_WIDTH` / `CAMERA_CANVAS_HEIGHT`) | Desenha o frame recebido (`drawImage`) preenchendo 100% da área `640x360` do card da câmera. |
+
 ## Endpoint WebSocket
 
 ```text
@@ -210,4 +229,13 @@ Exemplo:
 ws://localhost:8000/ws/camera/1
 ```
 
-O backend envia frames JPEG em mensagens binarias. O cliente mantem a conexao viva enviando mensagens `ping` periodicamente.
+O backend envia frames JPEG em mensagens binárias. O cliente mantém a conexão viva enviando mensagens `ping` periodicamente.
+
+## Executando os testes
+
+**Frontend (Vitest):**
+
+```bash
+cd frontend
+npm test -- --watch=false
+```

@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import { WEBSOCKET_BACKEND_PORT } from '../../../../core/constants/websocket.constants';
 import { CameraStateService } from '../../../../core/services/camera-state.service';
 import { ClockService } from '../../../../core/services/clock.service';
 
@@ -17,5 +16,4 @@ export class CommandHeaderComponent {
   readonly time = this.clockService.time;
   readonly onlineTotal = this.cameraState.onlineTotal;
   readonly totalCameras = this.cameraState.totalCameras;
-  readonly backendPort = WEBSOCKET_BACKEND_PORT;
 }

@@ -19,13 +19,13 @@ export class CameraStreamService {
     return new Observable<Blob>((subscriber) => {
       const socket = new WebSocket(this.buildCameraUrl(cameraId));
       socket.binaryType = 'blob';
-      let keepAliveIntervalId: number | null = null;
+      let keepAliveIntervalId: ReturnType<typeof setInterval> | null = null;
       let wasOpened = false;
       let receivedFrame = false;
 
       socket.onopen = () => {
         wasOpened = true;
-        keepAliveIntervalId = window.setInterval(() => {
+        keepAliveIntervalId = setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) {
             socket.send('ping');
           }
@@ -67,7 +67,7 @@ export class CameraStreamService {
 
       return () => {
         if (keepAliveIntervalId !== null) {
-          window.clearInterval(keepAliveIntervalId);
+          clearInterval(keepAliveIntervalId);
         }
 
         socket.onopen = null;

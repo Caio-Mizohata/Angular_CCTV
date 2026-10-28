@@ -9,5 +9,4 @@ export interface CameraDefinition {
 
 export interface CameraViewModel extends CameraDefinition {
   readonly status: CameraStatus;
-  readonly lastFrameAt: Date | null;
 }

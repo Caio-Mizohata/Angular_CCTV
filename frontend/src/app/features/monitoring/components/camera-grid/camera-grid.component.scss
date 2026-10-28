@@ -7,28 +7,29 @@
   flex: 1;
 }
 
-.grid-layout {
+.camera-matrix {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.grid-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .focus-layout {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-  gap: 16px;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: dense;
   align-items: stretch;
 }
 
-.focus-main,
-.focus-rail {
-  min-width: 0;
+.focus-layout app-camera-card.featured {
+  grid-column: 1;
+  grid-row: 1 / span 3;
 }
 
-.focus-rail {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+.focus-layout app-camera-card.compact {
+  grid-column: 2;
 }
 
 @media (max-width: 900px) {
@@ -36,18 +37,27 @@
     padding: 8px 16px 18px;
   }
 
-  .grid-layout,
-  .focus-layout {
+  .grid-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .focus-rail {
+  .focus-layout {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .focus-layout app-camera-card.featured {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .focus-layout app-camera-card.compact {
+    grid-column: auto;
   }
 }
 
 @media (max-width: 640px) {
-  .focus-rail {
+  .focus-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }

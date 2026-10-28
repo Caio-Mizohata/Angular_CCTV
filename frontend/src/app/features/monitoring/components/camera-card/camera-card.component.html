@@ -1,16 +1,14 @@
 <header class="card-header">
   <div class="camera-title">
-    <span class="camera-id">CAM {{ camera().id.padStart(2, '0') }}</span>
     <strong>{{ camera().label }}</strong>
     <small>{{ camera().zone }}</small>
   </div>
 
   <div class="camera-metrics">
-    <span class="status-badge" [class.online]="camera().status === 'online'">
+    <span class="status-badge" [class.online]="camera().status === 'online'" [class.inactive]="!camera().streamEnabled">
       <span aria-hidden="true"></span>
       {{ statusLabel() }}
     </span>
-    <span class="fps-badge">{{ fps() }} FPS</span>
   </div>
 </header>
 
@@ -18,23 +16,15 @@
   <canvas
     #videoCanvas
     role="img"
-    [attr.aria-label]="camera().label + ' - stream de video'"
+    [attr.aria-label]="camera().label + ' — ' + statusLabel()"
     [attr.width]="canvasWidth"
     [attr.height]="canvasHeight"
   ></canvas>
 
-  <div class="scanline" aria-hidden="true"></div>
-
   @if (camera().status === 'offline') {
     <div class="offline-panel" aria-hidden="true">
       <div class="offline-icon"></div>
-      <strong>Sem sinal</strong>
-      <span>{{ offlineMessage() }}</span>
+      <strong>{{ offlineMessage() }}</strong>
     </div>
   }
 </div>
-
-<footer class="card-footer">
-  <span>Latencia <strong>{{ latencyLabel() }}</strong></span>
-  <span>Ultimo frame <strong>{{ lastFrameLabel() }}</strong></span>
-</footer>

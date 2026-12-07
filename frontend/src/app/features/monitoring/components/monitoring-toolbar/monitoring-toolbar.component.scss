@@ -78,6 +78,10 @@ h2 {
 
 @media (max-width: 600px) {
   .toolbar {
-    padding: 20px 16px 8px;
+    padding: 16px 14px 8px;
+  }
+
+  .layout-switch {
+    display: none;
   }
 }

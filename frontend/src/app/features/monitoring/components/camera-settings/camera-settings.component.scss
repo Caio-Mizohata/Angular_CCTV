@@ -5,6 +5,7 @@
 .settings-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   min-height: 44px;
   padding: 8px 14px;
@@ -14,6 +15,7 @@
   color: var(--color-text-muted);
   cursor: pointer;
   font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .settings-trigger:hover {
@@ -36,6 +38,9 @@ input:focus-visible {
 .settings-dialog {
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: 12px;
@@ -75,6 +80,7 @@ h3 {
 }
 
 .icon-button {
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   border: 1px solid var(--color-border);
@@ -106,6 +112,7 @@ h3 {
 .row-actions {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -207,11 +214,60 @@ input[aria-invalid='true'] {
 }
 
 @media (max-width: 600px) {
+  .settings-dialog {
+    width: calc(100vw - 16px);
+    max-width: none;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 10px;
+  }
+
   .dialog-body {
-    padding: 16px;
+    gap: 16px;
+    padding: 0 14px 16px;
+  }
+
+  .dialog-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -14px;
+    padding: 14px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .add-form,
+  .camera-row {
+    padding: 12px;
   }
 
   .camera-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  input[type='text'] {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .toggle {
+    min-height: 44px;
+  }
+
+  .primary-button {
+    width: 100%;
+    justify-self: stretch;
+    min-height: 44px;
+  }
+
+  .danger-button {
+    min-height: 44px;
+    padding: 8px 16px;
   }
 }

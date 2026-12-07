@@ -18,10 +18,6 @@
   outline-offset: 3px;
 }
 
-:host(.featured) {
-  min-height: 100%;
-}
-
 .card-header {
   display: flex;
   align-items: center;
@@ -31,6 +27,7 @@
 }
 
 .camera-title {
+  flex: 1 1 auto;
   min-width: 0;
   display: grid;
   gap: 4px;
@@ -73,7 +70,8 @@
 }
 
 .audio-toggle,
-.reconnect-button {
+.reconnect-button,
+.fullscreen-button {
   padding: 4px 10px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
@@ -86,9 +84,15 @@
 }
 
 .audio-toggle:hover:not(:disabled),
-.reconnect-button:hover:not(:disabled) {
+.reconnect-button:hover:not(:disabled),
+.fullscreen-button:hover:not(:disabled) {
   border-color: rgba(56, 189, 248, 0.5);
   color: var(--color-text);
+}
+
+.fullscreen-button.active {
+  border-color: var(--color-accent-blue);
+  color: var(--color-accent-blue);
 }
 
 .audio-toggle.active {
@@ -108,7 +112,8 @@
 }
 
 .audio-toggle:focus-visible,
-.reconnect-button:focus-visible {
+.reconnect-button:focus-visible,
+.fullscreen-button:focus-visible {
   outline: 2px solid var(--color-accent-blue);
   outline-offset: 2px;
 }
@@ -142,7 +147,7 @@
 }
 
 .video-wrap {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   position: relative;
   overflow: hidden;
@@ -187,5 +192,157 @@ canvas {
 }
 
 :host(.compact) .card-header {
+  flex-wrap: wrap;
+  gap: 8px 10px;
   padding: 10px;
+}
+
+:host(.compact) .camera-title {
+  flex: 1 1 100%;
+}
+
+:host(.compact) .camera-metrics {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:host(.compact) .audio-toggle,
+:host(.compact) .reconnect-button,
+:host(.compact) .fullscreen-button {
+  padding: 3px 8px;
+}
+
+:host(.compact) .status-badge {
+  margin-left: auto;
+}
+
+:host(.fullscreen),
+:host(:fullscreen) {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #05080d;
+  cursor: default;
+}
+
+:host(.fullscreen) .card-header,
+:host(:fullscreen) .card-header {
+  flex-shrink: 0;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(14px, env(safe-area-inset-right, 0px))
+    12px
+    max(14px, env(safe-area-inset-left, 0px));
+}
+
+:host(.fullscreen) .video-wrap,
+:host(:fullscreen) .video-wrap {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+:host(.fullscreen) canvas,
+:host(:fullscreen) canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 600px) {
+  .card-header,
+  :host(.compact) .card-header {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .camera-title {
+    flex: 1 1 100%;
+  }
+
+  .camera-name {
+    font-size: 1rem;
+  }
+
+  .camera-metrics {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .audio-toggle,
+  .reconnect-button,
+  .fullscreen-button {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+  }
+
+  .status-badge {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  :host(.fullscreen) .card-header,
+  :host(:fullscreen) .card-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    border-bottom: 0;
+    background: linear-gradient(to bottom, rgba(8, 11, 16, 0.84), rgba(8, 11, 16, 0));
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(14px, env(safe-area-inset-right, 0px))
+      16px
+      max(14px, env(safe-area-inset-left, 0px));
+  }
+
+  :host(.fullscreen) .video-wrap,
+  :host(:fullscreen) .video-wrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  :host(.fullscreen) .card-header,
+  :host(:fullscreen) .card-header {
+    padding:
+      max(8px, env(safe-area-inset-top, 0px))
+      max(14px, env(safe-area-inset-right, 0px))
+      8px
+      max(14px, env(safe-area-inset-left, 0px));
+  }
+
+  :host(.fullscreen) .video-wrap,
+  :host(:fullscreen) .video-wrap {
+    display: grid;
+    place-items: center;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+  }
+
+  :host(.fullscreen) canvas,
+  :host(:fullscreen) canvas {
+    width: 90%;
+    height: 90%;
+    object-fit: contain;
+    border-radius: 8px;
+  }
 }

@@ -2,7 +2,6 @@ import logging
 
 from fastapi import WebSocket, status
 
-from config.conection import get_urls_config
 from services.audio_service import CameraAudioSession
 
 logger = logging.getLogger(__name__)
@@ -19,20 +18,8 @@ class AudioProtocol:
     def __init__(self):
         self._sessions: dict[str, CameraAudioSession] = {}
 
-    async def connect(self, websocket: WebSocket, camera_id: str) -> bool:
-        """Aceita o cliente e o inscreve na sessão da câmera. Retorna False se a conexão foi recusada."""
-        await websocket.accept()
-        try:
-            rtsp_url = get_urls_config().get(camera_id)
-        except ValueError:
-            logger.error("Configuração de câmera incompleta")
-            return await _reject(websocket, status.WS_1011_INTERNAL_ERROR)
-
-        if not rtsp_url:
-            # 1008: o frontend entende que não adianta tentar de novo.
-            logger.warning("Canal não configurado para áudio: %s", camera_id)
-            return await _reject(websocket, status.WS_1008_POLICY_VIOLATION)
-
+    async def connect(self, websocket: WebSocket, camera_id: str, rtsp_url: str) -> bool:
+        """Inscreve o cliente. False se a conexão foi recusada."""
         session = self._sessions.get(camera_id) or await self._start_session(camera_id, rtsp_url)
         if session is None:
             return await _reject(websocket, status.WS_1011_INTERNAL_ERROR)

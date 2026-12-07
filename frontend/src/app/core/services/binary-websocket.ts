@@ -1,8 +1,10 @@
 import { Observable } from 'rxjs';
 
-import { WEBSOCKET_BACKEND_PORT, WEBSOCKET_KEEPALIVE_INTERVAL_MS } from '../constants/websocket.constants';
+import { WEBSOCKET_KEEPALIVE_INTERVAL_MS } from '../constants/websocket.constants';
 
-/** Código de fechamento usado pelo backend quando a câmera não existe ou não é permitida: não adianta reconectar. */
+export { buildBackendWebSocketUrl } from './backend-url';
+
+/** Câmera inexistente ou desativada: não reconectar. */
 export const WEBSOCKET_POLICY_VIOLATION_CODE = 1008;
 
 export class CameraStreamError extends Error {
@@ -18,12 +20,6 @@ export class CameraStreamError extends Error {
 }
 
 type BinaryPayload<T extends BinaryType> = T extends 'blob' ? Blob : ArrayBuffer;
-
-/** Monta a URL do backend usando o mesmo host da página (ws:// ou wss:// conforme o protocolo). */
-export function buildBackendWebSocketUrl(location: Location, path: string, cameraId: string): string {
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${location.hostname}:${WEBSOCKET_BACKEND_PORT}${path}/${encodeURIComponent(cameraId)}`;
-}
 
 /**
  * Abre um WebSocket que recebe mensagens binárias e as emite como Observable.

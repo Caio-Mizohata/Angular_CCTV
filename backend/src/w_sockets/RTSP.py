@@ -3,7 +3,6 @@ import logging
 import threading
 from fastapi import WebSocket
 
-from config.conection import get_urls_config
 from services.camera_service import CameraService
 
 logger = logging.getLogger(__name__)
@@ -14,20 +13,8 @@ class RTSP_Protocol:
         self.stream_threads: dict[str, threading.Thread] = {}
         self.stop_events: dict[str, threading.Event] = {}
 
-    async def connect(self, websocket: WebSocket, camera_id: str) -> bool:
-        await websocket.accept()
-        try:
-            rtsp_url = get_urls_config().get(camera_id)
-        except ValueError:
-            logger.error("Configuração de câmera incompleta")
-            await websocket.close(code=1011)
-            return False
-
-        if not rtsp_url:
-            logger.warning("Canal não configurado: %s", camera_id)
-            await websocket.close(code=1008)
-            return False
-
+    def connect(self, websocket: WebSocket, camera_id: str, rtsp_url: str) -> None:
+        """Inscreve o cliente; o primeiro inicia a captura."""
         # Garante que existe um conjunto de conexões para esta câmera
         if camera_id not in self.conexoes_ativas:
             self.conexoes_ativas[camera_id] = set()
@@ -58,8 +45,6 @@ class RTSP_Protocol:
             except Exception:
                 self.disconnect(websocket, camera_id)
                 raise
-
-        return True
 
     def disconnect(self, websocket: WebSocket, camera_id: str):
         if websocket in self.conexoes_ativas.get(camera_id, ()):

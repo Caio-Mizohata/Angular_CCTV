@@ -5,10 +5,9 @@
       class="camera-name"
       [value]="camera().label"
       [attr.maxlength]="labelMaxLength"
-      [attr.aria-label]="'Nome da câmera ' + camera().id"
+      aria-label="Nome da câmera"
       (change)="commitLabel($event)"
     />
-    <small>{{ camera().zone }}</small>
   </div>
 
   <div class="camera-metrics">

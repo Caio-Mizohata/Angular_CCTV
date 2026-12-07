@@ -47,7 +47,8 @@ class RTSP_Protocol:
                     self.conexoes_ativas[camera_id], 
                     asyncio.get_running_loop(),
                     self.stop_events[camera_id],
-                    self.disconnect  # Passa a função para o serviço poder desconectar clientes que caírem
+                    self.disconnect,  # Passa a função para o serviço poder desconectar clientes que caírem
+                    self.stream_threads.get(camera_id),  # Captura anterior, que pode ainda estar encerrando
                 ), 
                 daemon=True
             )
@@ -69,7 +70,6 @@ class RTSP_Protocol:
                 if camera_id in self.stop_events:
                     self.stop_events[camera_id].set()
                 
-                # Limpa os recursos associados a esta câmera
+                # Limpa os recursos desta câmera. A thread fica registrada: a próxima captura desta câmera espera ela terminar antes de abrir o RTSP.
                 self.conexoes_ativas.pop(camera_id, None)
-                self.stream_threads.pop(camera_id, None)
                 self.stop_events.pop(camera_id, None)

@@ -1,31 +1,21 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { retry, Subscription, throwError, timer } from 'rxjs';
-import { CAMERA_CANVAS_HEIGHT, CAMERA_CANVAS_WIDTH } from '../../../../core/constants/camera.constants';
-import {
-  WEBSOCKET_MAX_RECONNECT_ATTEMPTS,
-  WEBSOCKET_MAX_RECONNECT_DELAY_MS,
-  WEBSOCKET_RECONNECT_DELAY_MS,
-} from '../../../../core/constants/websocket.constants';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { exhaustMap } from 'rxjs';
+
+import { CAMERA_CANVAS_HEIGHT, CAMERA_CANVAS_WIDTH, CAMERA_LABEL_MAX_LENGTH } from '../../../../core/constants/camera.constants';
+import { WEBSOCKET_MAX_RECONNECT_ATTEMPTS } from '../../../../core/constants/websocket.constants';
 import { CameraViewModel } from '../../../../core/models/camera.model';
-import { CameraStateService } from '../../../../core/services/camera-state.service';
-import { CameraStreamError, CameraStreamService } from '../../../../core/services/camera-stream.service';
+import { CameraAudioPlaybackService } from '../../../../core/services/camera-audio-playback.service';
+import { CameraAudioStreamService } from '../../../../core/services/camera-audio-stream.service';
+import { CameraStateService, defaultCameraLabel } from '../../../../core/services/camera-state.service';
+import { CameraStreamService, reconnectWithBackoff } from '../../../../core/services/camera-stream.service';
 
 export type CameraCardVariant = 'grid' | 'featured' | 'compact';
 
-interface CameraStreamConfig {
-  readonly cameraId: string;
-  readonly streamEnabled: boolean;
+const CANVAS_BACKGROUND = '#05080d';
+
+/** Decodifica o JPEG; `null` se o quadro vier corrompido (não derruba a conexão). */
+function decodeFrame(frame: Blob): Promise<ImageBitmap | null> {
+  return createImageBitmap(frame).catch(() => null);
 }
 
 @Component({
@@ -34,182 +24,167 @@ interface CameraStreamConfig {
   styleUrl: './camera-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[class.online]': 'camera().status === "online"',
-    '[class.offline]': 'camera().status === "offline"',
+    role: 'group',
+    tabindex: '0',
+    '[class.online]': 'isOnline()',
+    '[class.offline]': '!isOnline()',
     '[class.focused]': 'isFocused()',
     '[class.compact]': 'variant() === "compact"',
     '[class.featured]': 'variant() === "featured"',
-    '[attr.role]': '"button"',
-    '[attr.tabindex]': '0',
-    '[attr.aria-pressed]': 'isFocused()',
     '[attr.aria-label]': 'camera().label + ", " + camera().zone + ", " + statusLabel()',
-    '(click)': 'selectCamera()',
-    '(keydown.enter)': 'selectCamera()',
-    '(keydown.space)': 'selectCameraFromKeyboard($event)',
+    '(click)': 'select($event)',
+    '(keydown.enter)': 'select($event)',
+    '(keydown.space)': 'select($event)',
   },
 })
 export class CameraCardComponent {
   private readonly cameraStream = inject(CameraStreamService);
   private readonly cameraState = inject(CameraStateService);
+  private readonly audioStream = inject(CameraAudioStreamService);
+  private readonly audioPlayback = inject(CameraAudioPlaybackService);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('videoCanvas');
-  private readonly connectionFeedback = signal<string | null>(null);
 
   readonly camera = input.required<CameraViewModel>();
   readonly variant = input<CameraCardVariant>('grid');
   readonly isFocused = input(false);
   readonly selected = output<string>();
+  readonly labelChange = output<string>();
+
+  readonly labelMaxLength = CAMERA_LABEL_MAX_LENGTH;
   readonly canvasWidth = CAMERA_CANVAS_WIDTH;
   readonly canvasHeight = CAMERA_CANVAS_HEIGHT;
-  readonly statusLabel = computed(() =>
-    !this.camera().streamEnabled
-      ? 'Inativa'
-      : this.camera().status === 'online'
-        ? 'Ao vivo'
-        : 'Sem sinal',
-  );
-  readonly offlineMessage = computed(() => {
-    if (!this.camera().streamEnabled) {
-      return 'Câmera inativa';
-    }
 
-    return this.connectionFeedback() ?? 'Aguardando vídeo';
+  // Sinais primitivos: só mudam quando o valor muda, então o status online/offline não reinicia as conexões.
+  private readonly cameraId = computed(() => this.camera().id);
+  readonly streamEnabled = computed(() => this.camera().streamEnabled);
+  readonly isOnline = computed(() => this.camera().status === 'online');
+
+  // Incrementado pelo botão "Reconectar": reinicia a conexão desta câmera.
+  private readonly connectionAttempt = signal(0);
+  private readonly connectionFeedback = signal<string | null>(null);
+
+  readonly statusLabel = computed(() => {
+    if (!this.streamEnabled()) return 'Inativa';
+    return this.isOnline() ? 'Ao vivo' : 'Sem sinal';
   });
-  private readonly streamConfig = computed<CameraStreamConfig>(
-    () => ({
-      cameraId: this.camera().id,
-      streamEnabled: this.camera().streamEnabled,
-    }),
-    {
-      equal: (previous, current) =>
-        previous.cameraId === current.cameraId && previous.streamEnabled === current.streamEnabled,
-    },
+  readonly offlineMessage = computed(() =>
+    this.streamEnabled() ? (this.connectionFeedback() ?? 'Aguardando vídeo') : 'Câmera inativa',
   );
+
+  readonly audioActive = computed(() => this.audioPlayback.activeCameraId() === this.cameraId());
+  readonly audioUnavailable = signal(false);
+  readonly audioLabel = computed(() => {
+    if (this.audioUnavailable()) return 'Sem áudio';
+    return this.audioActive() ? 'Mutar' : 'Ativar som';
+  });
+  readonly audioAriaLabel = computed(() => `${this.audioActive() ? 'Mutar som' : 'Ativar som'} da ${this.camera().label}`);
 
   constructor() {
-    effect((onCleanup) => {
-      const canvasElement = this.canvas().nativeElement;
-      const { cameraId, streamEnabled } = this.streamConfig();
-      let active = true;
-      let renderingFrame = false;
-      let subscription: Subscription | null = null;
+    inject(DestroyRef).onDestroy(() => this.audioPlayback.release(this.cameraId()));
 
-      if (!streamEnabled) {
-        this.cameraState.setCameraOnline(cameraId, false);
-        this.connectionFeedback.set('Câmera inativa');
-        this.clearCanvas(canvasElement);
+    // Vídeo: (re)conecta quando muda a câmera, o stream é ativado/desativado ou o usuário pede reconexão.
+    effect((onCleanup) => {
+      const cameraId = this.cameraId();
+      this.connectionAttempt();
+
+      if (!this.streamEnabled()) {
+        this.showOffline(cameraId, 'Câmera inativa');
         return;
       }
 
-      this.connectionFeedback.set('Conectando...');
-      this.clearCanvas(canvasElement);
-      subscription = this.cameraStream
+      this.showOffline(cameraId, 'Conectando...');
+      const subscription = this.cameraStream
         .connect(cameraId)
         .pipe(
-          retry({
-            count: WEBSOCKET_MAX_RECONNECT_ATTEMPTS,
-            delay: (error: unknown, retryCount) => {
-              if (this.shouldStopRetrying(error)) {
-                return throwError(() => error);
-              }
-
-              const delayMs = this.getReconnectDelay(retryCount);
-              this.markReconnecting(cameraId, retryCount);
-              return timer(delayMs);
-            },
-          }),
+          reconnectWithBackoff((attempt) => this.showOffline(cameraId, `Reconectando ${attempt}/${WEBSOCKET_MAX_RECONNECT_ATTEMPTS}`)),
+          // Descarta os quadros que chegam enquanto o anterior ainda está sendo decodificado.
+          exhaustMap(decodeFrame),
         )
         .subscribe({
-          next: (frame) => {
-            if (renderingFrame) {
-              return;
-            }
-
-            renderingFrame = true;
-            void this.renderFrame(cameraId, frame, () => active).finally(() => {
-              renderingFrame = false;
-            });
-          },
-          error: () => {
-            this.cameraState.setCameraOnline(cameraId, false);
-            this.connectionFeedback.set('Sem sinal');
-            this.clearCanvas(canvasElement);
-          },
-          complete: () => {
-            this.cameraState.setCameraOnline(cameraId, false);
-            this.connectionFeedback.set('Sem sinal');
-            this.clearCanvas(canvasElement);
-          },
+          next: (bitmap) => (bitmap ? this.showFrame(cameraId, bitmap) : this.showOffline(cameraId, 'Sem vídeo')),
+          error: () => this.showOffline(cameraId, 'Sem sinal'),
+          complete: () => this.showOffline(cameraId, 'Sem sinal'),
         });
 
-      onCleanup(() => {
-        active = false;
-        subscription?.unsubscribe();
+      onCleanup(() => subscription.unsubscribe());
+    });
+
+    // Áudio: conectado só enquanto esta câmera é a ativa; ao silenciar ou trocar, a conexão é fechada.
+    effect((onCleanup) => {
+      if (!this.audioActive()) {
+        return;
+      }
+
+      const cameraId = this.cameraId();
+      const endAudio = () => {
+        this.audioPlayback.release(cameraId);
+        this.audioUnavailable.set(true);
+      };
+      const subscription = this.audioStream.connect(cameraId).subscribe({
+        next: (chunk) => this.audioPlayback.push(cameraId, chunk),
+        error: endAudio,
+        complete: endAudio,
       });
+
+      onCleanup(() => subscription.unsubscribe());
     });
   }
 
-  private async renderFrame(cameraId: string, frame: Blob, isActive: () => boolean): Promise<void> {
-    const canvas = this.canvas().nativeElement;
-    const context = this.getContext(canvas);
-
-    if (!context || !isActive()) {
+  /** Clique/Enter/Espaço no card o seleciona; os controles internos (nome, som, reconectar) não. */
+  select(event: Event): void {
+    if ((event.target as Element).closest('input, button')) {
       return;
     }
 
-    try {
-      const bitmap = await createImageBitmap(frame);
-      if (!isActive()) {
-        bitmap.close();
-        return;
-      }
-
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      this.connectionFeedback.set(null);
-      this.cameraState.setCameraOnline(cameraId, true);
-    } catch {
-      this.cameraState.setCameraOnline(cameraId, false);
-      this.connectionFeedback.set('Sem vídeo');
-      this.clearCanvas(canvas);
-    }
-  }
-
-  private getContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
-    return canvas.getContext('2d', { alpha: false });
-  }
-
-  private clearCanvas(canvas: HTMLCanvasElement): void {
-    const context = this.getContext(canvas);
-    if (!context) {
-      return;
-    }
-
-    context.fillStyle = '#05080d';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-  }
-
-  private markReconnecting(cameraId: string, retryCount: number): void {
-    this.cameraState.setCameraOnline(cameraId, false);
-    this.connectionFeedback.set(`Reconectando ${retryCount}/${WEBSOCKET_MAX_RECONNECT_ATTEMPTS}`);
-  }
-
-  private shouldStopRetrying(error: unknown): boolean {
-    return error instanceof CameraStreamError && error.code === 1008;
-  }
-
-  private getReconnectDelay(retryCount: number): number {
-    return Math.min(
-      WEBSOCKET_RECONNECT_DELAY_MS * 2 ** Math.max(0, retryCount - 1),
-      WEBSOCKET_MAX_RECONNECT_DELAY_MS,
-    );
-  }
-
-  selectCamera(): void {
-    this.selected.emit(this.camera().id);
-  }
-
-  selectCameraFromKeyboard(event: Event): void {
     event.preventDefault();
-    this.selectCamera();
+    this.selected.emit(this.cameraId());
+  }
+
+  commitLabel(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const label = input.value.trim();
+    this.labelChange.emit(label);
+    // Vazio volta ao nome padrão; mostra o valor efetivo no campo.
+    input.value = label || defaultCameraLabel(this.cameraId());
+  }
+
+  reconnect(): void {
+    this.connectionAttempt.update((attempt) => attempt + 1);
+  }
+
+  toggleAudio(): void {
+    const cameraId = this.cameraId();
+    if (this.audioActive()) {
+      this.audioPlayback.release(cameraId);
+      return;
+    }
+
+    this.audioUnavailable.set(!this.audioPlayback.activate(cameraId));
+  }
+
+  private showFrame(cameraId: string, bitmap: ImageBitmap): void {
+    this.paint(bitmap);
+    this.connectionFeedback.set(null);
+    this.cameraState.setCameraOnline(cameraId, true);
+  }
+
+  private showOffline(cameraId: string, feedback: string): void {
+    this.paint(null);
+    this.connectionFeedback.set(feedback);
+    this.cameraState.setCameraOnline(cameraId, false);
+  }
+
+  /** Desenha o quadro (e libera sua memória) ou, com `null`, limpa o canvas. */
+  private paint(bitmap: ImageBitmap | null): void {
+    const canvas = this.canvas().nativeElement;
+    const context = canvas.getContext('2d', { alpha: false });
+
+    if (context && bitmap) {
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    } else if (context) {
+      context.fillStyle = CANVAS_BACKGROUND;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    bitmap?.close();
   }
 }

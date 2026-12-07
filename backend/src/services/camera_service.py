@@ -1,3 +1,8 @@
+import os
+
+# RTSP por TCP: UDP perde pacotes/não conecta através de NAT e da internet. Precisa ser definido antes de abrir a captura.
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
+
 import cv2
 import logging
 import threading
@@ -7,6 +12,9 @@ from fastapi import WebSocket
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Sem timeout, a abertura ou um cap.read() podem travar indefinidamente se o DVR parar de responder.
+CAPTURE_TIMEOUT_MS = 5000
 
 class CameraService:
     def __init__(self, camera_id: str, rtsp_url: str):
@@ -34,12 +42,22 @@ class CameraService:
             except Exception:
                 logger.debug("Conexão já encerrada para câmera %s", self.camera_id)
 
-    def start_capture(self, conexoes: set[WebSocket], loop: asyncio.AbstractEventLoop, stop_event: threading.Event, on_disconnect: Callable):
+    def start_capture(self, conexoes: set[WebSocket], loop: asyncio.AbstractEventLoop, stop_event: threading.Event, on_disconnect: Callable, previous_capture: threading.Thread | None = None):
         """Captura frames sem acumular envios quando o cliente está lento."""
         cap = None
         pending_send = None
         try:
-            cap = cv2.VideoCapture(self.rtsp_url)
+            # Garante uma única conexão RTSP por câmera: espera a captura anterior liberar a sessão no DVR.
+            if previous_capture is not None:
+                previous_capture.join()
+            if stop_event.is_set():
+                return
+
+            cap = cv2.VideoCapture(
+                self.rtsp_url,
+                cv2.CAP_FFMPEG,
+                [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, CAPTURE_TIMEOUT_MS, cv2.CAP_PROP_READ_TIMEOUT_MSEC, CAPTURE_TIMEOUT_MS],
+            )
             if not cap.isOpened():
                 logger.error("Não foi possível abrir a câmera %s", self.camera_id)
                 return

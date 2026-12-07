@@ -1,18 +1,48 @@
 <header class="card-header">
   <div class="camera-title">
-    <strong>{{ camera().label }}</strong>
+    <input
+      type="text"
+      class="camera-name"
+      [value]="camera().label"
+      [attr.maxlength]="labelMaxLength"
+      [attr.aria-label]="'Nome da câmera ' + camera().id"
+      (change)="commitLabel($event)"
+    />
     <small>{{ camera().zone }}</small>
   </div>
 
   <div class="camera-metrics">
-    <span class="status-badge" [class.online]="camera().status === 'online'" [class.inactive]="!camera().streamEnabled">
+    <button
+      type="button"
+      class="audio-toggle"
+      [class.active]="audioActive()"
+      [class.unavailable]="audioUnavailable()"
+      [attr.aria-pressed]="audioActive()"
+      [attr.aria-label]="audioAriaLabel()"
+      [disabled]="!streamEnabled()"
+      (click)="toggleAudio()"
+    >
+      {{ audioLabel() }}
+    </button>
+
+    <button
+      type="button"
+      class="reconnect-button"
+      [attr.aria-label]="'Tentar reconectar ' + camera().label"
+      [disabled]="!streamEnabled()"
+      (click)="reconnect()"
+    >
+      Reconectar
+    </button>
+
+    <span class="status-badge" [class.online]="isOnline()" [class.inactive]="!streamEnabled()">
       <span aria-hidden="true"></span>
       {{ statusLabel() }}
     </span>
   </div>
 </header>
 
-<div class="video-wrap" [class.no-signal]="camera().status === 'offline'">
+<div class="video-wrap" [class.no-signal]="!isOnline()">
   <canvas
     #videoCanvas
     role="img"
@@ -21,7 +51,7 @@
     [attr.height]="canvasHeight"
   ></canvas>
 
-  @if (camera().status === 'offline') {
+  @if (!isOnline()) {
     <div class="offline-panel" aria-hidden="true">
       <div class="offline-icon"></div>
       <strong>{{ offlineMessage() }}</strong>

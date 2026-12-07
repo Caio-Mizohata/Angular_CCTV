@@ -3,6 +3,12 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LayoutMode } from '../../../../core/models/layout-mode.model';
 import { LayoutService } from '../../../../core/services/layout.service';
 
+interface LayoutOption {
+  readonly mode: LayoutMode;
+  readonly label: string;
+  readonly iconClass: string;
+}
+
 @Component({
   selector: 'app-monitoring-toolbar',
   templateUrl: './monitoring-toolbar.component.html',
@@ -10,11 +16,15 @@ import { LayoutService } from '../../../../core/services/layout.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonitoringToolbarComponent {
-  private readonly layoutService = inject(LayoutService);
+  private readonly layout = inject(LayoutService);
 
-  readonly layoutMode = this.layoutService.layoutMode;
+  readonly layoutMode = this.layout.layoutMode;
+  readonly options: readonly LayoutOption[] = [
+    { mode: 'grid-2x2', label: 'Grade', iconClass: 'grid-icon' },
+    { mode: 'focus-1x1', label: 'Foco', iconClass: 'focus-icon' },
+  ];
 
   setLayoutMode(mode: LayoutMode): void {
-    this.layoutService.setLayoutMode(mode);
+    this.layout.setLayoutMode(mode);
   }
 }

@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { NEVER } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { DEFAULT_CAMERAS } from './core/constants/camera.constants';
 import { CameraStateService } from './core/services/camera-state.service';
 import { CameraStreamService } from './core/services/camera-stream.service';
 import { LayoutService } from './core/services/layout.service';
@@ -67,9 +68,12 @@ describe('App', () => {
     const layout = TestBed.inject(LayoutService);
     await fixture.whenStable();
 
+    const totalCameras = DEFAULT_CAMERAS.length;
+    const enabledCameras = DEFAULT_CAMERAS.filter((camera) => camera.streamEnabled).length;
+
     const initialCards = Array.from(fixture.nativeElement.querySelectorAll('app-camera-card'));
-    expect(initialCards.length).toBe(4);
-    expect(connectCalls).toBe(2); // Only the 2 streamEnabled cameras connect
+    expect(initialCards.length).toBe(totalCameras);
+    expect(connectCalls).toBe(enabledCameras); // Cada câmera com stream ativo conecta uma vez
 
     // Switch to focus mode and focus camera 2
     layout.setLayoutMode('focus-1x1');
@@ -77,11 +81,11 @@ describe('App', () => {
     await fixture.whenStable();
 
     const afterFocusCards = Array.from(fixture.nativeElement.querySelectorAll('app-camera-card'));
-    expect(afterFocusCards.length).toBe(4);
+    expect(afterFocusCards.length).toBe(totalCameras);
     // Exact same DOM nodes and no extra WebSocket reconnections
     expect(afterFocusCards[0]).toBe(initialCards[0]);
     expect(afterFocusCards[1]).toBe(initialCards[1]);
-    expect(connectCalls).toBe(2);
+    expect(connectCalls).toBe(enabledCameras);
     expect((afterFocusCards[1] as HTMLElement).classList.contains('featured')).toBe(true);
     expect((afterFocusCards[0] as HTMLElement).classList.contains('compact')).toBe(true);
   });

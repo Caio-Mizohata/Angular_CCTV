@@ -10,10 +10,9 @@ import { ClockService } from '../../../../core/services/clock.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommandHeaderComponent {
-  private readonly clockService = inject(ClockService);
   private readonly cameraState = inject(CameraStateService);
 
-  readonly time = this.clockService.time;
+  readonly time = inject(ClockService).time;
   readonly onlineTotal = this.cameraState.onlineTotal;
   readonly totalCameras = this.cameraState.totalCameras;
 }

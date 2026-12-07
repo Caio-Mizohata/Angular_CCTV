@@ -19,7 +19,7 @@ export class CameraStreamService {
 
 /**
  * Reconecta com backoff exponencial (2s, 4s, 8s... até o máximo) por um número limitado de tentativas.
- * Não tenta de novo se o backend recusou a câmera (código 1008).
+ * Não tenta de novo se o backend recusou a câmera (1008).
  * `onRetry` recebe o número da tentativa (1, 2, ...) antes de cada espera.
  */
 export function reconnectWithBackoff<T>(onRetry: (attempt: number) => void): MonoTypeOperatorFunction<T> {

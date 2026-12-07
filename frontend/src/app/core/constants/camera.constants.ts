@@ -7,6 +7,3 @@ export const CAMERA_URL_MAX_LENGTH: number = 2048;
 export const RTSP_URL_PATTERN: RegExp = /^rtsps?:\/\/[^\s/?#]+\S*$/i;
 
 export const CAMERAS_API_PATH: string = '/api/cameras';
-
-/** Chave antiga do localStorage, importada uma vez para o banco. */
-export const LEGACY_CAMERA_STORAGE_KEY: string = 'angular-cctv.cameras';

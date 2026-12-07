@@ -2,6 +2,9 @@ import os
 
 # RTSP por TCP: UDP perde pacotes/não conecta através de NAT e da internet. Precisa ser definido antes de abrir a captura.
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
+# Silencia o log nativo do OpenCV/FFmpeg: fura o formato dos logs e pode conter a URL com senha.
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
+os.environ.setdefault("OPENCV_FFMPEG_LOGLEVEL", "-8")  # AV_LOG_QUIET
 
 import cv2
 import logging
@@ -10,7 +13,6 @@ import asyncio
 from typing import Callable
 from fastapi import WebSocket
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Sem timeout, a abertura ou um cap.read() podem travar indefinidamente se o DVR parar de responder.

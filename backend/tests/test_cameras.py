@@ -103,6 +103,64 @@ class CameraApiTest(unittest.TestCase):
         self.assertEqual(self.db_path.stat().st_mode & 0o777, 0o600)
 
 
+class OriginTest(unittest.TestCase):
+    """CORS + OriginGuard."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        db_path = Path(self.tmp.name) / "test.db"
+        init_database(db_path)
+        self.repository = CameraRepository(db_path)
+        app_module.app.dependency_overrides[get_repository] = lambda: self.repository
+        self.client = TestClient(app_module.app)
+
+    def tearDown(self):
+        app_module.app.dependency_overrides.clear()
+        self.tmp.cleanup()
+
+    def test_aceita_frontend_local_e_da_rede_privada(self):
+        for origin in ("http://localhost:4200", "http://127.0.0.1:4200", "http://192.168.0.5:4200",
+                       "http://10.1.2.3:4200", "http://172.20.0.9:4200"):
+            response = self.client.get("/api/cameras", headers={"Origin": origin})
+            self.assertEqual(response.status_code, 200, origin)
+            self.assertEqual(response.headers.get("access-control-allow-origin"), origin)
+
+    def test_recusa_outras_origens(self):
+        for origin in ("https://evil.example", "http://localhost:4201", "http://192.168.0.5:4200.evil.com",
+                       "http://172.32.0.1:4200", "null"):
+            response = self.client.get("/api/cameras", headers={"Origin": origin})
+            self.assertEqual(response.status_code, 403, origin)
+            self.assertNotIn("access-control-allow-origin", response.headers)
+
+    def test_post_de_outro_site_nao_chega_na_rota(self):
+        response = self.client.post(
+            "/api/cameras", json={"url": "rtsp://10.0.0.1/1"}, headers={"Origin": "https://evil.example"}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.repository.list(), [])
+
+    def test_preflight_do_frontend_libera_patch(self):
+        response = self.client.options(
+            "/api/cameras/x",
+            headers={
+                "Origin": "http://localhost:4200",
+                "Access-Control-Request-Method": "PATCH",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("PATCH", response.headers["access-control-allow-methods"])
+
+    def test_websocket_de_outra_origem_e_recusado(self):
+        camera = self.repository.create("rtsp://10.0.0.1/1")
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect(f"/ws/camera/{camera.id}", headers={"Origin": "https://evil.example"}):
+                pass
+
+    def test_sem_origin_continua_funcionando(self):
+        self.assertEqual(self.client.get("/api/cameras").status_code, 200)
+
+
 class MaskTest(unittest.TestCase):
     def test_mascara_somente_a_senha(self):
         self.assertEqual(mask_rtsp_url("rtsp://10.0.0.1:554/1"), "rtsp://10.0.0.1:554/1")

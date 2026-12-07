@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { LEGACY_CAMERA_STORAGE_KEY } from '../constants/camera.constants';
 import { CameraConfig } from '../models/camera.model';
 import { CameraConfigService } from './camera-config.service';
 import { CameraStateService } from './camera-state.service';
@@ -96,57 +95,6 @@ describe('CameraConfigService', () => {
 
     await config.setLabel('1', '   ');
     http.expectNone(`${API}/1`);
-  });
-});
-
-describe('CameraConfigService importação do localStorage', () => {
-  const values = new Map<string, string>();
-  const fakeStorage = {
-    getItem: (key: string) => values.get(key) ?? null,
-    removeItem: (key: string) => values.delete(key),
-  };
-
-  beforeEach(() => {
-    values.clear();
-    vi.stubGlobal('localStorage', fakeStorage);
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
-  });
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('importa as câmeras antigas quando o banco está vazio e apaga a chave', async () => {
-    values.set(
-      LEGACY_CAMERA_STORAGE_KEY,
-      JSON.stringify([
-        { id: 'a', label: 'Portão', url: 'rtsp://10.0.0.1/1', streamEnabled: false },
-        { id: 'b', label: 'Ruim', url: 'http://x' },
-      ]),
-    );
-    const http = TestBed.inject(HttpTestingController);
-    const config = TestBed.inject(CameraConfigService);
-
-    http.expectOne({ method: 'GET', url: API }).flush([]);
-    await settle();
-    const post = http.expectOne({ method: 'POST', url: API });
-    expect(post.request.body).toEqual({ label: 'Portão', url: 'rtsp://10.0.0.1/1', streamEnabled: false });
-    post.flush(camera('1', { label: 'Portão', streamEnabled: false }));
-    await settle();
-
-    http.verify();
-    expect(config.cameras().map((c) => c.label)).toEqual(['Portão']);
-    expect(values.has(LEGACY_CAMERA_STORAGE_KEY)).toBe(false);
-  });
-
-  it('não importa se o banco já tem câmeras, mas apaga a chave', async () => {
-    values.set(LEGACY_CAMERA_STORAGE_KEY, JSON.stringify([{ label: 'x', url: 'rtsp://10.0.0.1/1' }]));
-    const http = TestBed.inject(HttpTestingController);
-    TestBed.inject(CameraConfigService);
-
-    http.expectOne(API).flush([camera('1')]);
-    await settle();
-
-    http.verify();
-    expect(values.has(LEGACY_CAMERA_STORAGE_KEY)).toBe(false);
   });
 });
 

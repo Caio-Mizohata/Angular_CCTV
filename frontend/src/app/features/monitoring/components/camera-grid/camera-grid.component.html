@@ -10,6 +10,7 @@
       [isFocused]="camera.id === focusedCameraId()"
       [variant]="cardVariant(camera.id)"
       (selected)="focusCamera($event)"
+      (labelChange)="renameCamera(camera.id, $event)"
     />
   }
 </section>

@@ -14,12 +14,11 @@ import { CameraCardComponent, CameraCardVariant } from '../camera-card/camera-ca
 })
 export class CameraGridComponent {
   private readonly cameraState = inject(CameraStateService);
-  private readonly layoutService = inject(LayoutService);
+  private readonly layout = inject(LayoutService);
 
   readonly cameras = this.cameraState.cameras;
-  readonly layoutMode = this.layoutService.layoutMode;
-  readonly isFocusMode = computed(() => this.layoutMode() === 'focus-1x1');
-  readonly focusedCameraId = this.layoutService.focusedCameraId;
+  readonly focusedCameraId = this.layout.focusedCameraId;
+  readonly isFocusMode = computed(() => this.layout.layoutMode() === 'focus-1x1');
 
   cardVariant(cameraId: string): CameraCardVariant {
     if (!this.isFocusMode()) {
@@ -30,6 +29,10 @@ export class CameraGridComponent {
   }
 
   focusCamera(cameraId: string): void {
-    this.layoutService.focusCamera(cameraId);
+    this.layout.focusCamera(cameraId);
+  }
+
+  renameCamera(cameraId: string, label: string): void {
+    this.cameraState.setCameraLabel(cameraId, label);
   }
 }

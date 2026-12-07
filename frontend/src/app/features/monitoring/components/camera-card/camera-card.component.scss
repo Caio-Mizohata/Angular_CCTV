@@ -36,15 +36,39 @@
   gap: 4px;
 }
 
-.camera-title strong, .camera-title small {
+.camera-title small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.camera-title strong {
+.camera-name {
+  min-width: 0;
+  width: 100%;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text);
   font-size: 0.9rem;
   font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.camera-name:hover {
+  border-color: var(--color-border);
+}
+
+.camera-name:focus {
+  outline: none;
+  border-color: var(--color-accent-blue);
+  background: var(--color-surface-raised);
+}
+
+.camera-name:focus-visible {
+  outline: 2px solid var(--color-accent-blue);
+  outline-offset: 2px;
 }
 
 .camera-title small {
@@ -54,6 +78,50 @@
 
 .camera-metrics {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.audio-toggle,
+.reconnect-button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.audio-toggle:hover:not(:disabled),
+.reconnect-button:hover:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: var(--color-text);
+}
+
+.audio-toggle.active {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.audio-toggle.unavailable {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.audio-toggle:disabled,
+.reconnect-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.audio-toggle:focus-visible,
+.reconnect-button:focus-visible {
+  outline: 2px solid var(--color-accent-blue);
+  outline-offset: 2px;
 }
 
 .status-badge {

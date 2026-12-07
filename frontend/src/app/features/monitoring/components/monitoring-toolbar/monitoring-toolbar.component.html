@@ -1,25 +1,17 @@
 <section class="toolbar" aria-label="Controles de visualização">
   <h2>Câmeras</h2>
   <div class="layout-switch" role="group" aria-label="Modo de layout">
-    <button
-      type="button"
-      class="layout-button"
-      [class.active]="layoutMode() === 'grid-2x2'"
-      [attr.aria-pressed]="layoutMode() === 'grid-2x2'"
-      (click)="setLayoutMode('grid-2x2')"
-    >
-      <span class="grid-icon" aria-hidden="true"></span>
-      Grade
-    </button>
-    <button
-      type="button"
-      class="layout-button"
-      [class.active]="layoutMode() === 'focus-1x1'"
-      [attr.aria-pressed]="layoutMode() === 'focus-1x1'"
-      (click)="setLayoutMode('focus-1x1')"
-    >
-      <span class="focus-icon" aria-hidden="true"></span>
-      Foco
-    </button>
+    @for (option of options; track option.mode) {
+      <button
+        type="button"
+        class="layout-button"
+        [class.active]="layoutMode() === option.mode"
+        [attr.aria-pressed]="layoutMode() === option.mode"
+        (click)="setLayoutMode(option.mode)"
+      >
+        <span [class]="option.iconClass" aria-hidden="true"></span>
+        {{ option.label }}
+      </button>
+    }
   </div>
 </section>

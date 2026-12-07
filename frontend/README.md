@@ -41,7 +41,7 @@ frontend/src/app/
 
 - **Transição Grade (2x2) ↔ Foco (1x1) sem reconexão:** O [`CameraGridComponent`](src/app/features/monitoring/components/camera-grid/camera-grid.component.ts) mantém uma única lista de `<app-camera-card />` no DOM e alterna a disposição visual via CSS Grid (`grid-auto-flow: dense`), evitando fechar e reabrir WebSockets ao trocar de layout ou selecionar outra câmera em destaque.
 - **Feedback de Conexão em Tempo Real:** Cada [`CameraCardComponent`](src/app/features/monitoring/components/camera-card/camera-card.component.ts) informa visualmente o estado atual da conexão (`Ao vivo`, `Conectando...`, `Reconectando X/4`, `Sem sinal`, `Sem vídeo` ou `Câmera inativa`).
-- **Reconexão Inteligente com Backoff Exponencial:** Em caso de queda de rede ou falha de captura no backend, o card tenta reconectar automaticamente respeitando o limite configurado, mas interrompe imediatamente as tentativas caso o backend informe que o canal não está configurado (código WebSocket `1008`).
+- **Reconexão Inteligente com Backoff Exponencial:** Em caso de queda de rede ou falha de captura no backend, o card tenta reconectar automaticamente respeitando o limite configurado, mas interrompe imediatamente as tentativas caso o backend informe que a câmera não existe ou está desativada (código WebSocket `1008`).
 - **Acessibilidade (WCAG / ARIA):** Navegação completa por teclado (`Tab`, `Enter`, `Space`) nos cards de câmera e barra de ferramentas, atributos `aria-pressed` para estado de foco/seleção e região `aria-live="polite"` para anúncio de alterações no total de câmeras online.
 
 ## ⚙️ Configuração
@@ -55,22 +55,12 @@ export const CAMERA_CANVAS_WIDTH = 640;
 export const CAMERA_CANVAS_HEIGHT = 360;
 ```
 
-Configure a lista de câmeras exibidas no painel em `DEFAULT_CAMERAS`:
+A lista de câmeras não fica no código: é cadastrada pelo botão **Configurações** da toolbar (componente `camera-settings`) e salva no SQLite do backend pela API `/api/cameras`, através do `CameraConfigService`. Cada câmera tem:
 
-```ts
-export const DEFAULT_CAMERAS: readonly CameraDefinition[] = [
-  {
-    id: '1',
-    label: 'Camera 01',
-    zone: 'Entrada principal',
-    streamEnabled: true,
-  },
-  // ...
-];
-```
-
-- `id`: Deve corresponder ao número do canal configurado no `.env` do backend (`channel_1=1`).
-- `streamEnabled`: Quando `false`, o card é exibido como **Câmera inativa** e não abre conexão WebSocket.
+- `url`: URL RTSP com a senha mascarada (`****`). A URL completa fica só no backend; os WebSockets usam o `id`.
+- `urlRevision`: muda quando a URL é trocada, fazendo o card reconectar.
+- `label`: nome exibido no card (editável no card ou nas configurações).
+- `streamEnabled`: quando `false`, o card é exibido como **Câmera inativa** e não abre conexão WebSocket.
 
 ### 2. Parâmetros de WebSocket (`src/app/core/constants/websocket.constants.ts`)
 

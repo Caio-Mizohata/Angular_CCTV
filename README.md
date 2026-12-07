@@ -1,64 +1,172 @@
 # Angular CCTV
 
-Aplicação de monitoramento de câmeras em tempo real para redes locais.
+Painel web para acompanhar câmeras e DVRs da rede local em tempo real, com vídeo e áudio direto no navegador.
+
+<!-- TODO: adicionar captura de tela do dashboard, ex.: ![Dashboard](docs/dashboard.png) -->
+
+## Início rápido
+
+### Pré-requisitos
+
+- Python 3.11+
+- **ffmpeg** instalado e disponível no `PATH` (ex.: `brew install ffmpeg` no macOS, `winget install ffmpeg` no Windows)
+- Node.js 20.19+, 22.12+ ou 24+ (exigido pelo Angular 21)
+- npm
+- DVR/câmera com acesso RTSP na rede local
+
+### 1. Backend
+
+Linux/macOS:
+
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cd src
+python3 app.py
+```
+
+Windows (PowerShell):
+
+```powershell
+cd backend
+py -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cd src
+python app.py
+```
+
+O backend fica disponível em `http://localhost:8000`.
+
+### 2. Frontend
+
+Em outro terminal (mesmos comandos em Linux, macOS e Windows):
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+Acesse `http://localhost:4200`.
+
+### 3. Cadastrar as câmeras
+
+1. Clique em **Configurações** (ao lado dos botões Grade/Foco).
+2. Informe a **URL RTSP** completa da câmera (e, opcionalmente, um nome) e clique em **Adicionar**. A câmera aparece na tela na hora.
+3. Na mesma janela é possível renomear, trocar a URL, desativar (sem remover) ou remover cada câmera.
+
+Para trocar a URL (ou a senha), digite a URL completa nova no campo da câmera; deixar em branco mantém a atual.
+
+#### Exemplos de URL RTSP por fabricante
+
+Testado com os seguintes DVRs (troque `{channel}` pelo número do canal):
+
+| Fabricante | Modelo | URL RTSP |
+|------------|--------|----------|
+| Intelbras | MHDX-1116 | `rtsp://usuario:senha@ip_do_dvr:554/cam/realmonitor?channel={channel}&subtype=0` |
+| ICSee | X6-WEQ | `rtsp://usuario:senha@ip_do_dvr:554/12/` |
 
 ## Funcionalidades
 
-- Streaming RTSP de câmeras/DVR para o navegador em tempo real.
-- Backend FastAPI com endpoint WebSocket por câmera e compartilhamento de captura (`broadcast`) entre múltiplos clientes conectados.
-- Captura de vídeo com OpenCV em thread dedicada por canal ativo, com descarte de frames pendentes para evitar acúmulo de latência em clientes lentos.
-- Codificação segura de credenciais RTSP (`URL encoding`) e suporte dinâmico a múltiplos canais (`channel_N`) via `.env`.
-- Frontend Angular 21 (Standalone + Signals + OnPush) com dashboard CCTV responsivo e acessível (ARIA).
-- Alternância instantânea entre os modos **Grade (2x2)** e **Foco (1x1)** via CSS Grid, preservando as instâncias dos cards e mantendo as conexões WebSocket ativas sem interrupção de vídeo.
-- Renderização de vídeo em `<canvas>` otimizada com `createImageBitmap` e contexto 2D sem canal alfa (`{ alpha: false }`), preenchendo integralmente a área `640x360` (16:9) do card.
-- Feedback visual detalhado de estado por câmera (`Ao vivo`, `Conectando...`, `Reconectando X/4`, `Sem sinal`, `Câmera inativa`).
-- Áudio RTSP por câmera capturado pelo **ffmpeg** no backend (um processo por câmera, apenas áudio). Cada card tem o botão **Ativar som / Mutar**; somente uma câmera toca por vez, para que áudios de URLs diferentes nunca se misturem.
-- Reconexão automática com backoff exponencial (interrompida imediatamente em canais não configurados — código `1008`) e keepalive (`ping`) periódico no WebSocket.
-- Testes unitários automatizados no frontend (`Vitest`).
+- Vídeo ao vivo de quantas câmeras RTSP você quiser, cadastradas pela própria interface.
+- Dois modos de exibição, com troca instantânea e sem interromper o vídeo:
+  - **Grade:** todas as câmeras em 2 colunas.
+  - **Foco:** uma câmera em destaque e as demais em miniatura na lateral.
+- Áudio por câmera com o botão **Ativar som / Mutar**; só uma câmera toca por vez, para os áudios não se misturarem.
+- Status de cada câmera: `Ao vivo`, `Conectando...`, `Reconectando X/4`, `Sem sinal`, `Câmera inativa`.
+- Reconexão automática quando a câmera cai.
+- Câmeras salvas no servidor: a lista vale para qualquer navegador que acesse o sistema.
+- A senha das câmeras nunca chega ao navegador.
+- Interface responsiva e acessível (ARIA).
 
-## Stack
+## Configuração
 
-**Backend**
+| Variável de ambiente | Padrão | Para que serve |
+|----------------------|--------|----------------|
+| `CCTV_DB_PATH` | `backend/data/cctv.db` | Caminho do banco SQLite com as câmeras. |
+| `CCTV_ALLOWED_ORIGINS` | — | Origens extras aceitas pelo backend, separadas por vírgula (ex.: `http://192.168.0.10:8080`). |
+| `CCTV_LOG_LEVEL` | `INFO` | Nível de log do backend (`DEBUG`, `INFO`, `WARNING`...). |
 
-- Python 3.11+ ou superior
-- FastAPI
-- Uvicorn
-- OpenCV headless
-- WebSockets
-- python-dotenv
+Outros ajustes ficam no código:
 
-**Frontend**
+| O quê | Onde |
+|-------|------|
+| Porta do backend usada pelo frontend (`8000`) | `frontend/src/app/core/constants/websocket.constants.ts` |
+| Endereço e porta em que o backend escuta | `backend/src/app.py` (`uvicorn.run(...)`) |
+| Resolução da captura (`640x480`) | `backend/src/services/camera_service.py` |
+| Tamanho do canvas do card (`640x360`) | `frontend/src/app/core/constants/camera.constants.ts` |
 
-- Angular 21
-- TypeScript
-- RxJS
-- Signals
-- Vitest
+### Acesso por outros computadores da rede
 
-## Como funciona
+Por padrão, o backend (`127.0.0.1`) e o frontend (`ng serve`) só aceitam conexões da própria máquina. Para abrir o painel de outro dispositivo da rede:
 
-1. O frontend conecta em `ws://localhost:8000/ws/camera/{camera_id}` apenas para as câmeras com `streamEnabled: true`.
-2. O backend valida o `camera_id` contra os canais configurados no `.env` (fechando com código `1008` caso o canal não exista ou `1011` em erro de configuração).
-3. Para a primeira conexão de uma câmera, o backend inicia uma thread dedicada de captura RTSP.
-4. O OpenCV lê os frames do DVR, redimensiona na captura do **backend para `640x480`** e codifica em JPEG (descartando envios intermediários caso o envio anterior ainda esteja em andamento).
-5. Os bytes JPEG são enviados pelo WebSocket para todos os clientes conectados àquela câmera.
-6. O **frontend** recebe os blobs binários, gera `ImageBitmap` de forma assíncrona e desenha o frame preenchendo todo o **`<canvas>` de `640x360` (proporção 16:9)** do card da câmera.
-7. Quando o usuário alterna entre os modos **Grade (2x2)** e **Foco (1x1)**, o layout é reorganizado via CSS Grid sem destruir os componentes, mantendo os streams abertos continuamente.
-8. Quando não há mais clientes conectados a uma câmera, a thread de captura RTSP é encerrada automaticamente.
+1. Em `backend/src/app.py`, troque `host='127.0.0.1'` por `host='0.0.0.0'`.
+2. Inicie o frontend com `npm start -- --host 0.0.0.0`.
+3. Acesse `http://<ip-da-maquina>:4200`.
 
-## Estrutura
+O frontend se conecta ao backend no mesmo endereço da página, na porta `8000`. Origens na porta `4200` com IP de rede privada (`10.x`, `172.16–31.x`, `192.168.x`) já são aceitas; para outras, use `CCTV_ALLOWED_ORIGINS`.
+
+> **Atenção:** o sistema não tem login. Qualquer pessoa que alcance as portas `4200` e `8000` vê as câmeras. Não exponha essas portas para a internet.
+
+## Segurança
+
+- A API devolve as URLs com a senha mascarada (`rtsp://usuario:****@host/...`) e os WebSockets usam só o id da câmera: a senha nunca chega ao navegador.
+- As URLs completas ficam no SQLite (`backend/data/cctv.db`, criado na primeira execução e fora do git). O arquivo tem permissão `600` (só o usuário que roda o backend lê), mas o conteúdo **não é criptografado**.
+- A API e os WebSockets só aceitam o frontend na porta `4200` em `localhost` ou IP de rede privada; outras origens recebem `403`.
+
+## Arquitetura
+
+```text
+DVR/Câmera --RTSP--> Backend FastAPI (OpenCV + ffmpeg) --WebSocket--> Navegador (canvas + áudio)
+                          |
+                          +-- SQLite (URLs das câmeras)
+```
+
+### Stack
+
+| Camada | Tecnologias |
+|--------|-------------|
+| Backend | Python 3.11+, FastAPI, Uvicorn, OpenCV (headless), ffmpeg, SQLite, WebSockets |
+| Frontend | Angular 21 (Standalone, Signals, OnPush), TypeScript, RxJS, Vitest |
+
+### Fluxo
+
+1. O usuário cadastra as URLs RTSP em **Configurações**; o frontend envia para `/api/cameras`, que grava no SQLite.
+2. A API devolve as câmeras com a senha mascarada. Para cada câmera ativa, o frontend abre um WebSocket informando só o **id**.
+3. O backend busca a URL completa no banco (fecha com código `1008` se a câmera não existir ou estiver desativada). Na primeira conexão a uma URL, inicia uma thread de captura RTSP; clientes de câmeras com a mesma URL compartilham essa captura.
+4. O OpenCV lê os frames, redimensiona para `640x480` e codifica em JPEG. Se o envio anterior ainda não terminou, o frame é descartado, para que clientes lentos não acumulem atraso.
+5. O frontend recebe os JPEGs, gera `ImageBitmap` (`createImageBitmap`) e desenha no `<canvas>` do card (contexto 2D com `{ alpha: false }`).
+6. O áudio segue em paralelo: um processo **ffmpeg** por câmera extrai só o áudio e envia PCM pelo WebSocket de áudio.
+7. A troca entre Grade e Foco só reorganiza o CSS Grid; os componentes e as conexões continuam abertos.
+8. Quando o último cliente de uma câmera desconecta, a captura é encerrada.
+
+### Tamanho da imagem
+
+| Camada | Dimensão | Proporção |
+|--------|----------|-----------|
+| Captura (backend) | `640x480` | 4:3 |
+| Canvas do card (frontend) | `640x360` | 16:9 |
+
+> **Atenção:** o frame 4:3 é desenhado esticado no canvas 16:9, então a imagem aparece **achatada na vertical**. Para evitar a distorção, use a mesma proporção nas duas camadas (ex.: capturar em `640x360`).
+
+### Estrutura
 
 ```text
 .
 |-- backend/
 |   |-- requirements.txt
-|   |-- .env.example
+|   |-- tests/
 |   `-- src/
 |       |-- app.py
-|       |-- config/
-|       |-- middlewares/
+|       |-- config/        # Logs
+|       |-- database/      # SQLite (conexão, migrações, repositório)
+|       |-- schemas/       # Validação da API e máscara de senha
+|       |-- middlewares/   # CORS e filtro de origem
 |       |-- routes/
-|       |-- services/
+|       |-- services/      # Captura de vídeo (OpenCV) e áudio (ffmpeg)
 |       `-- w_sockets/
 `-- frontend/
     |-- package.json
@@ -72,179 +180,53 @@ Aplicação de monitoramento de câmeras em tempo real para redes locais.
             `-- components/
                 |-- command-header/
                 |-- monitoring-toolbar/
+                |-- camera-settings/
                 |-- camera-grid/
                 `-- camera-card/
 ```
 
-## Pré-requisitos
+### API REST de câmeras
 
-- Python 3.11+ ou superior
-- **ffmpeg** instalado e disponível no `PATH` (ex.: `brew install ffmpeg` no macOS, `winget install ffmpeg` no Windows)
-- Node.js compativel com Angular 21
-- npm ou yarn
-- DVR/camera com acesso RTSP na rede local
-- Credenciais de acesso ao DVR
+| Método | Rota | Corpo | Resposta |
+|--------|------|-------|----------|
+| `GET` | `/api/cameras` | — | Lista de câmeras |
+| `POST` | `/api/cameras` | `{ "url": "rtsp://...", "label"?: "...", "streamEnabled"?: true }` | `201` + câmera criada |
+| `PATCH` | `/api/cameras/{id}` | Qualquer combinação de `url`, `label`, `streamEnabled` | Câmera atualizada |
+| `DELETE` | `/api/cameras/{id}` | — | `204` |
 
-## Configuração do backend
+Cada câmera vem como `{ id, label, url, streamEnabled, urlRevision }`, com `url` mascarada. `urlRevision` aumenta quando a URL é trocada (o card usa para reconectar). Dados inválidos retornam `422`.
 
-Entre na pasta do backend e crie o arquivo de ambiente a partir do exemplo de `.env.example`:
-
-Edite em `backend/.env` com as credenciais do seu DVR:
-
-```env
-user=seu_usuario
-password=sua_senha
-ip_address=seu_ip (ex: 192.168.0.100)
-channel_1=1
-channel_2=2
-```
-
-As variaveis `channel_1` e `channel_2` definem os IDs que o frontend deve usar ao conectar no WebSocket. Com a configuracao acima, os endpoints serao:
+### Endpoints WebSocket
 
 ```text
-ws://localhost:8000/ws/camera/1
-ws://localhost:8000/ws/camera/2
-...
+ws://<host-do-frontend>:8000/ws/camera/{id}   # vídeo (frames JPEG)
+ws://<host-do-frontend>:8000/ws/audio/{id}    # áudio (PCM s16le, 16 kHz, mono)
 ```
 
-Cada câmera também tem seu endpoint de áudio (PCM s16le, 16 kHz, mono), aberto apenas enquanto o som daquela câmera está ativo:
+O backend envia mensagens binárias; o cliente envia `ping` periodicamente para manter a conexão viva. Se a conexão cair, o frontend tenta reconectar com intervalo crescente (até 4 tentativas), exceto quando recebe o código `1008`.
 
-```text
-ws://localhost:8000/ws/audio/1
-...
-```
+## Testes
 
-> Você pode adicionar quantos canais quiser, basta criar novas variaveis `channel_N` no `.env` e atualizar o frontend com os mesmos IDs.
-
----
-
-### A URL RTSP atual é montada em `backend/src/config/conection.py` no formato
-
-```text
-rtsp://usuario:senha@ip_do_dvr:554/cam/realmonitor?channel={channel}&subtype=0
-```
-
-## Se o seu DVR usa outro padrão de RTSP, altere esse arquivo para o formato exigido pelo fabricante
-
-### Atualmente o projeto foi testado com os seguintes DVRs
-
-| Fabricante | Modelo | URL RTSP |
-|------------|--------|-----------|
-| Intelbras | MHDX-1116 | rtsp://usuario:senha@ip_do_dvr:554/cam/realmonitor?channel={channel}&subtype=0 |
-| ICSee | X6-WEQ | rtsp://usuario:senha@ip_do_dvr:554/12/ |
-
-## Rodando o backend
-
-Linux/macOS:
+Backend (unittest):
 
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-cd src
-python3 app.py
+venv/bin/python -m unittest discover -s tests
 ```
 
-Windows PowerShell:
-
-```powershell
-cd backend
-py -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-cd src
-python3 app.py
-```
-
-O backend ficará disponivel em:
-
-```text
-http://127.0.0.1:8000
-```
-
-## Rodando o frontend
-
-Em outro terminal, rode o frontend.
-
-Linux/macOS:
-
-```bash
-cd frontend
-npm install
-npm start
-```
-
-Windows PowerShell:
-
-```powershell
-cd frontend
-npm install
-npm start
-```
-
-Acesse:
-
-```text
-http://localhost:4200
-```
-
-Por padrao, o frontend procura o backend WebSocket na porta `8000`, definida em:
-
-```text
-frontend/src/app/core/constants/websocket.constants.ts
-```
-
-## Configurando cameras no frontend
-
-As cameras exibidas no dashboard ficam em:
-
-```text
-frontend/src/app/core/constants/camera.constants.ts
-```
-
-Exemplo:
-
-```ts
-export const DEFAULT_CAMERAS = [
-  {
-    id: '1',
-    label: 'Camera 01',
-    // Altere para o nome do local da camera
-    zone: 'Entrada principal',
-    streamEnabled: true,
-  },
-];
-```
-
-O `id` precisa bater com o canal configurado no backend. Se `streamEnabled` estiver como `false`, o card aparece como canal inativo e nao tenta abrir o WebSocket.
-
-## Tamanhos de Tela de Captura (Backend vs Frontend)
-
-| Camada | Dimensão Padrão | Proporção | Onde Configurar | Comportamento |
-|--------|-----------------|-----------|-----------------|---------------|
-| **Backend (Captura OpenCV)** | **`640x480`** | `4:3` | `backend/src/services/camera_service.py` (`cv2.resize(frame, (640, 480))`) | Redimensiona o frame bruto do RTSP antes de comprimir em JPEG para transmissão via WebSocket. |
-| **Frontend (Canvas do Card)** | **`640x360`** | `16:9` | `frontend/src/app/core/constants/camera.constants.ts` (`CAMERA_CANVAS_WIDTH` / `CAMERA_CANVAS_HEIGHT`) | Desenha o frame recebido (`drawImage`) preenchendo 100% da área `640x360` do card da câmera. |
-
-## Endpoint WebSocket
-
-```text
-GET /ws/camera/{camera_id}
-```
-
-Exemplo:
-
-```text
-ws://localhost:8000/ws/camera/1
-```
-
-O backend envia frames JPEG em mensagens binárias. O cliente mantém a conexão viva enviando mensagens `ping` periodicamente.
-
-## Executando os testes
-
-**Frontend (Vitest):**
+Frontend (Vitest):
 
 ```bash
 cd frontend
 npm test -- --watch=false
 ```
+
+## Solução de problemas
+
+| Sintoma | Causa provável | O que fazer |
+|---------|----------------|-------------|
+| Card mostra **Sem sinal** | URL RTSP errada, DVR inacessível ou credenciais inválidas | Teste a URL no VLC (`Mídia > Abrir fluxo de rede`) a partir da máquina do backend. |
+| Card mostra **Câmera inativa** | Câmera desativada ou removida (código `1008`) | Reative a câmera em **Configurações**. |
+| Botão de som não toca nada | ffmpeg não instalado ou fora do `PATH` | Rode `ffmpeg -version` no terminal do backend; o log mostra "Não foi possível executar o ffmpeg". |
+| Requisições com erro `403` | Frontend aberto de uma origem não permitida | Use a porta `4200` ou adicione a origem em `CCTV_ALLOWED_ORIGINS`. |
+| Não abre de outro computador | Backend/frontend escutando só em `127.0.0.1` | Veja [Acesso por outros computadores da rede](#acesso-por-outros-computadores-da-rede). |

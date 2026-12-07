@@ -172,3 +172,36 @@ describe('CameraCardComponent seleção', () => {
     expect(selected).toEqual([]);
   });
 });
+
+describe('CameraCardComponent tela cheia', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [CameraCardComponent],
+      providers: [{ provide: CameraStreamService, useValue: { connect: () => NEVER } }],
+    });
+  });
+
+  it('alterna tela cheia via fallback quando requestFullscreen não está disponível e sai com Escape', () => {
+    const fixture = TestBed.createComponent(CameraCardComponent);
+    fixture.componentRef.setInput('camera', CAMERA);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector('.fullscreen-button') as HTMLButtonElement;
+    const selected: string[] = [];
+    fixture.componentInstance.selected.subscribe((id: string) => selected.push(id));
+
+    button.click();
+    fixture.detectChanges();
+
+    expect(host.classList.contains('fullscreen')).toBe(true);
+    expect(button.textContent?.trim()).toBe('Sair');
+    expect(selected).toEqual([]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    expect(host.classList.contains('fullscreen')).toBe(false);
+    expect(button.textContent?.trim()).toBe('Tela cheia');
+  });
+});

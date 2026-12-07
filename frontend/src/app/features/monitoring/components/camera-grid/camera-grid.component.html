@@ -2,6 +2,9 @@
   class="camera-matrix"
   [class.grid-layout]="!isFocusMode()"
   [class.focus-layout]="isFocusMode()"
+  [class.has-compact]="isFocusMode() && compactCount() > 0"
+  [class.has-multi-compact]="isFocusMode() && compactCount() > 1"
+  [style.--compact-count]="compactCount()"
   [attr.aria-label]="isFocusMode() ? 'Modo foco de câmera' : 'Matriz 2x2 de câmeras'"
 >
   @for (camera of cameras(); track camera.id) {

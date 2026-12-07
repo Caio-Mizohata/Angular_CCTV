@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { exhaustMap } from 'rxjs';
 
@@ -31,13 +32,18 @@ function decodeFrame(frame: Blob): Promise<ImageBitmap | null> {
     '[class.focused]': 'isFocused()',
     '[class.compact]': 'variant() === "compact"',
     '[class.featured]': 'variant() === "featured"',
+    '[class.fullscreen]': 'isFullscreen()',
     '[attr.aria-label]': 'camera().label + ", " + statusLabel()',
     '(click)': 'select($event)',
     '(keydown.enter)': 'select($event)',
     '(keydown.space)': 'select($event)',
+    '(document:fullscreenchange)': 'syncFullscreen()',
+    '(document:keydown.escape)': 'exitFallbackFullscreen()',
   },
 })
 export class CameraCardComponent {
+  private readonly doc = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cameraStream = inject(CameraStreamService);
   private readonly cameraState = inject(CameraStateService);
   private readonly audioStream = inject(CameraAudioStreamService);
@@ -80,8 +86,21 @@ export class CameraCardComponent {
   });
   readonly audioAriaLabel = computed(() => `${this.audioActive() ? 'Mutar som' : 'Ativar som'} da ${this.camera().label}`);
 
+  private readonly nativeFullscreen = signal(false);
+  private readonly fallbackFullscreen = signal(false);
+  readonly isFullscreen = computed(() => this.nativeFullscreen() || this.fallbackFullscreen());
+  readonly fullscreenLabel = computed(() => (this.isFullscreen() ? 'Sair' : 'Tela cheia'));
+  readonly fullscreenAriaLabel = computed(() =>
+    this.isFullscreen() ? `Sair da tela cheia da ${this.camera().label}` : `Abrir ${this.camera().label} em tela cheia`,
+  );
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.audioPlayback.release(this.cameraId()));
+    inject(DestroyRef).onDestroy(() => {
+      this.audioPlayback.release(this.cameraId());
+      if (this.doc.fullscreenElement === this.host.nativeElement) {
+        void this.doc.exitFullscreen().catch(() => {});
+      }
+    });
 
     // Vídeo: reconecta ao mudar id, URL, ativação ou ao clicar em Reconectar.
     effect((onCleanup) => {
@@ -165,6 +184,39 @@ export class CameraCardComponent {
     }
 
     this.audioUnavailable.set(!this.audioPlayback.activate(cameraId));
+  }
+
+  toggleFullscreen(): void {
+    const hostElement = this.host.nativeElement;
+
+    if (this.isFullscreen()) {
+      if (this.doc.fullscreenElement === hostElement && typeof this.doc.exitFullscreen === 'function') {
+        void this.doc.exitFullscreen().catch(() => {});
+      }
+      this.nativeFullscreen.set(false);
+      this.fallbackFullscreen.set(false);
+      return;
+    }
+
+    if (typeof hostElement.requestFullscreen === 'function') {
+      void hostElement
+        .requestFullscreen()
+        .then(() => this.nativeFullscreen.set(true))
+        .catch(() => this.fallbackFullscreen.set(true));
+      return;
+    }
+
+    this.fallbackFullscreen.set(true);
+  }
+
+  syncFullscreen(): void {
+    this.nativeFullscreen.set(this.doc.fullscreenElement === this.host.nativeElement);
+  }
+
+  exitFallbackFullscreen(): void {
+    if (this.fallbackFullscreen()) {
+      this.fallbackFullscreen.set(false);
+    }
   }
 
   private showFrame(cameraId: string, bitmap: ImageBitmap): void {

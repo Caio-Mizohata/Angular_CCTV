@@ -22,6 +22,7 @@ export class CameraGridComponent {
   readonly listState = this.config.state;
   readonly focusedCameraId = this.layout.focusedCameraId;
   readonly isFocusMode = computed(() => this.layout.layoutMode() === 'focus-1x1');
+  readonly compactCount = computed(() => Math.max(this.cameras().length - 1, 0));
 
   cardVariant(cameraId: string): CameraCardVariant {
     if (!this.isFocusMode()) {

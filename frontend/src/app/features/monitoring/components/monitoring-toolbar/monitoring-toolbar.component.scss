@@ -18,6 +18,12 @@ h2 {
   font-weight: 600;
 }
 
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .layout-switch {
   display: flex;
   gap: 4px;

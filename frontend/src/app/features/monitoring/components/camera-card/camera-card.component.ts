@@ -6,7 +6,7 @@ import { WEBSOCKET_MAX_RECONNECT_ATTEMPTS } from '../../../../core/constants/web
 import { CameraViewModel } from '../../../../core/models/camera.model';
 import { CameraAudioPlaybackService } from '../../../../core/services/camera-audio-playback.service';
 import { CameraAudioStreamService } from '../../../../core/services/camera-audio-stream.service';
-import { CameraStateService, defaultCameraLabel } from '../../../../core/services/camera-state.service';
+import { CameraStateService } from '../../../../core/services/camera-state.service';
 import { CameraStreamService, reconnectWithBackoff } from '../../../../core/services/camera-stream.service';
 
 export type CameraCardVariant = 'grid' | 'featured' | 'compact';
@@ -31,7 +31,7 @@ function decodeFrame(frame: Blob): Promise<ImageBitmap | null> {
     '[class.focused]': 'isFocused()',
     '[class.compact]': 'variant() === "compact"',
     '[class.featured]': 'variant() === "featured"',
-    '[attr.aria-label]': 'camera().label + ", " + camera().zone + ", " + statusLabel()',
+    '[attr.aria-label]': 'camera().label + ", " + statusLabel()',
     '(click)': 'select($event)',
     '(keydown.enter)': 'select($event)',
     '(keydown.space)': 'select($event)',
@@ -56,6 +56,7 @@ export class CameraCardComponent {
 
   // Sinais primitivos: só mudam quando o valor muda, então o status online/offline não reinicia as conexões.
   private readonly cameraId = computed(() => this.camera().id);
+  private readonly urlRevision = computed(() => this.camera().urlRevision);
   readonly streamEnabled = computed(() => this.camera().streamEnabled);
   readonly isOnline = computed(() => this.camera().status === 'online');
 
@@ -82,9 +83,10 @@ export class CameraCardComponent {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.audioPlayback.release(this.cameraId()));
 
-    // Vídeo: (re)conecta quando muda a câmera, o stream é ativado/desativado ou o usuário pede reconexão.
+    // Vídeo: reconecta ao mudar id, URL, ativação ou ao clicar em Reconectar.
     effect((onCleanup) => {
       const cameraId = this.cameraId();
+      this.urlRevision();
       this.connectionAttempt();
 
       if (!this.streamEnabled()) {
@@ -116,6 +118,7 @@ export class CameraCardComponent {
       }
 
       const cameraId = this.cameraId();
+      this.urlRevision();
       const endAudio = () => {
         this.audioPlayback.release(cameraId);
         this.audioUnavailable.set(true);
@@ -143,9 +146,11 @@ export class CameraCardComponent {
   commitLabel(event: Event): void {
     const input = event.target as HTMLInputElement;
     const label = input.value.trim();
-    this.labelChange.emit(label);
-    // Vazio volta ao nome padrão; mostra o valor efetivo no campo.
-    input.value = label || defaultCameraLabel(this.cameraId());
+    // Nome vazio: restaura o atual.
+    if (label) {
+      this.labelChange.emit(label);
+    }
+    input.value = label || this.camera().label;
   }
 
   reconnect(): void {

@@ -12,5 +12,20 @@
       (selected)="focusCamera($event)"
       (labelChange)="renameCamera(camera.id, $event)"
     />
+  } @empty {
+    <p class="empty-state" role="status">
+      @switch (listState()) {
+        @case ('loading') {
+          Carregando câmeras...
+        }
+        @case ('error') {
+          Não foi possível carregar as câmeras. Verifique se o backend está rodando.
+          <button type="button" class="retry-button" (click)="reload()">Tentar novamente</button>
+        }
+        @default {
+          Nenhuma câmera cadastrada. Use o botão <strong>Configurações</strong> para adicionar URLs RTSP.
+        }
+      }
+    </p>
   }
 </section>

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { LayoutMode } from '../../../../core/models/layout-mode.model';
 import { LayoutService } from '../../../../core/services/layout.service';
+import { CameraSettingsComponent } from '../camera-settings/camera-settings.component';
 
 interface LayoutOption {
   readonly mode: LayoutMode;
@@ -11,6 +12,7 @@ interface LayoutOption {
 
 @Component({
   selector: 'app-monitoring-toolbar',
+  imports: [CameraSettingsComponent],
   templateUrl: './monitoring-toolbar.component.html',
   styleUrl: './monitoring-toolbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

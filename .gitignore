@@ -216,3 +216,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Banco SQLite local das câmeras (contém URLs RTSP com credenciais)
+backend/data/

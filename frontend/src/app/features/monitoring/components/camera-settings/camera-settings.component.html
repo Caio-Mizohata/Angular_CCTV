@@ -1,0 +1,114 @@
+<button type="button" class="settings-trigger" aria-haspopup="dialog" (click)="open()">
+  <span class="gear-icon" aria-hidden="true"></span>
+  Configurações
+</button>
+
+<dialog #dialog class="settings-dialog" aria-labelledby="camera-settings-title" (click)="closeOnBackdrop($event)">
+  <div class="dialog-body">
+    <header class="dialog-header">
+      <h2 id="camera-settings-title">Configurações de câmeras</h2>
+      <button type="button" class="icon-button" aria-label="Fechar configurações" (click)="close()">✕</button>
+    </header>
+
+    <form class="add-form" [formGroup]="form" (ngSubmit)="addCamera()">
+      <h3>Adicionar câmera</h3>
+      <div class="field">
+        <label for="new-camera-url">URL RTSP</label>
+        <input
+          #newUrl
+          id="new-camera-url"
+          type="text"
+          formControlName="url"
+          placeholder="rtsp://usuario:senha@192.168.0.10:554/stream"
+          autocomplete="off"
+          spellcheck="false"
+          [attr.maxlength]="urlMaxLength"
+          [attr.aria-invalid]="form.controls.url.invalid && form.controls.url.touched"
+          aria-describedby="new-camera-url-error"
+        />
+        <small id="new-camera-url-error" class="field-error" aria-live="polite">
+          @if (form.controls.url.invalid && form.controls.url.touched) {
+            Informe uma URL começando com rtsp:// ou rtsps://
+          }
+        </small>
+      </div>
+      <div class="field">
+        <label for="new-camera-label">Nome (opcional)</label>
+        <input
+          id="new-camera-label"
+          type="text"
+          formControlName="label"
+          placeholder="Ex.: Portão"
+          autocomplete="off"
+          [attr.maxlength]="labelMaxLength"
+        />
+      </div>
+      <button type="submit" class="primary-button" [disabled]="saving()">
+        {{ saving() ? 'Salvando...' : 'Adicionar' }}
+      </button>
+      <small class="field-error" role="alert">{{ addError() }}</small>
+    </form>
+
+    <section class="camera-list" aria-labelledby="camera-list-title">
+      <h3 id="camera-list-title">Câmeras cadastradas ({{ cameras().length }})</h3>
+
+      @if (listState() === 'error') {
+        <p class="field-error" role="alert">Não foi possível carregar as câmeras do backend.</p>
+      }
+
+      @for (camera of cameras(); track camera.id; let index = $index) {
+        <div class="camera-row" role="group" [attr.aria-label]="camera.label">
+          <div class="field">
+            <label [for]="'camera-label-' + camera.id">Nome</label>
+            <input
+              [id]="'camera-label-' + camera.id"
+              type="text"
+              autocomplete="off"
+              [value]="camera.label"
+              [attr.maxlength]="labelMaxLength"
+              (change)="rename(camera.id, $event)"
+            />
+          </div>
+          <div class="field url-field">
+            <label [for]="'camera-url-' + camera.id">Nova URL RTSP (em branco mantém a atual)</label>
+            <input
+              [id]="'camera-url-' + camera.id"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              [attr.placeholder]="camera.url"
+              [attr.maxlength]="urlMaxLength"
+              [attr.aria-invalid]="rowErrorFor(camera.id) !== null"
+              [attr.aria-describedby]="'camera-url-current-' + camera.id + ' camera-row-error-' + camera.id"
+              (change)="changeUrl(camera.id, $event)"
+            />
+            <small [id]="'camera-url-current-' + camera.id" class="current-url">Atual: {{ camera.url }}</small>
+          </div>
+          <div class="row-actions">
+            <label class="toggle">
+              <input type="checkbox" [checked]="camera.streamEnabled" (change)="toggleStream(camera.id, $event)" />
+              Ativa
+            </label>
+            <button
+              type="button"
+              class="danger-button"
+              [attr.aria-label]="'Remover ' + camera.label"
+              (click)="remove(camera.id)"
+            >
+              Remover
+            </button>
+          </div>
+          <small [id]="'camera-row-error-' + camera.id" class="field-error row-error" aria-live="polite">
+            {{ rowErrorFor(camera.id) }}
+          </small>
+        </div>
+      } @empty {
+        <p class="empty">Nenhuma câmera cadastrada ainda.</p>
+      }
+    </section>
+
+    <p class="storage-note">
+      As câmeras ficam salvas no banco SQLite do backend. A senha contida na URL nunca é exibida aqui (aparece como ****).
+    </p>
+  </div>
+</dialog>

@@ -36,12 +36,6 @@
   gap: 4px;
 }
 
-.camera-title small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .camera-name {
   min-width: 0;
   width: 100%;
@@ -69,11 +63,6 @@
 .camera-name:focus-visible {
   outline: 2px solid var(--color-accent-blue);
   outline-offset: 2px;
-}
-
-.camera-title small {
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
 }
 
 .camera-metrics {
@@ -199,8 +188,4 @@ canvas {
 
 :host(.compact) .card-header {
   padding: 10px;
-}
-
-:host(.compact) .camera-title small {
-  display: none;
 }

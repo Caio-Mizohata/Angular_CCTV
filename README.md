@@ -12,6 +12,7 @@ Aplicação de monitoramento de câmeras em tempo real para redes locais.
 - Alternância instantânea entre os modos **Grade (2x2)** e **Foco (1x1)** via CSS Grid, preservando as instâncias dos cards e mantendo as conexões WebSocket ativas sem interrupção de vídeo.
 - Renderização de vídeo em `<canvas>` otimizada com `createImageBitmap` e contexto 2D sem canal alfa (`{ alpha: false }`), preenchendo integralmente a área `640x360` (16:9) do card.
 - Feedback visual detalhado de estado por câmera (`Ao vivo`, `Conectando...`, `Reconectando X/4`, `Sem sinal`, `Câmera inativa`).
+- Áudio RTSP por câmera capturado pelo **ffmpeg** no backend (um processo por câmera, apenas áudio). Cada card tem o botão **Ativar som / Mutar**; somente uma câmera toca por vez, para que áudios de URLs diferentes nunca se misturem.
 - Reconexão automática com backoff exponencial (interrompida imediatamente em canais não configurados — código `1008`) e keepalive (`ping`) periódico no WebSocket.
 - Testes unitários automatizados no frontend (`Vitest`).
 
@@ -78,6 +79,7 @@ Aplicação de monitoramento de câmeras em tempo real para redes locais.
 ## Pré-requisitos
 
 - Python 3.11+ ou superior
+- **ffmpeg** instalado e disponível no `PATH` (ex.: `brew install ffmpeg` no macOS, `winget install ffmpeg` no Windows)
 - Node.js compativel com Angular 21
 - npm ou yarn
 - DVR/camera com acesso RTSP na rede local
@@ -102,6 +104,13 @@ As variaveis `channel_1` e `channel_2` definem os IDs que o frontend deve usar a
 ```text
 ws://localhost:8000/ws/camera/1
 ws://localhost:8000/ws/camera/2
+...
+```
+
+Cada câmera também tem seu endpoint de áudio (PCM s16le, 16 kHz, mono), aberto apenas enquanto o som daquela câmera está ativo:
+
+```text
+ws://localhost:8000/ws/audio/1
 ...
 ```
 

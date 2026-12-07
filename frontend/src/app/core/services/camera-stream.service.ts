@@ -1,91 +1,37 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { MonoTypeOperatorFunction, Observable, retry, throwError, timer } from 'rxjs';
 
-import { WEBSOCKET_BACKEND_PORT, WEBSOCKET_CAMERA_PATH, WEBSOCKET_KEEPALIVE_INTERVAL_MS } from '../constants/websocket.constants';
+import { WEBSOCKET_CAMERA_PATH, WEBSOCKET_MAX_RECONNECT_ATTEMPTS, WEBSOCKET_MAX_RECONNECT_DELAY_MS, WEBSOCKET_RECONNECT_DELAY_MS } from '../constants/websocket.constants';
+import { buildBackendWebSocketUrl, CameraStreamError, openBinaryWebSocket, WEBSOCKET_POLICY_VIOLATION_CODE } from './binary-websocket';
 
-export class CameraStreamError extends Error {
-  constructor(message: string, readonly code: number, readonly wasOpened: boolean, readonly receivedFrame: boolean) {
-    super(message);
-    this.name = 'CameraStreamError';
+export { CameraStreamError } from './binary-websocket';
+
+/** Recebe os quadros JPEG de uma câmera. */
+@Injectable({ providedIn: 'root' })
+export class CameraStreamService {
+  private readonly location = inject(DOCUMENT).location;
+
+  connect(cameraId: string): Observable<Blob> {
+    return openBinaryWebSocket(buildBackendWebSocketUrl(this.location, WEBSOCKET_CAMERA_PATH, cameraId), 'blob');
   }
 }
 
-@Injectable({ providedIn: 'root' })
-export class CameraStreamService {
-  private readonly document = inject(DOCUMENT);
+/**
+ * Reconecta com backoff exponencial (2s, 4s, 8s... até o máximo) por um número limitado de tentativas.
+ * Não tenta de novo se o backend recusou a câmera (código 1008).
+ * `onRetry` recebe o número da tentativa (1, 2, ...) antes de cada espera.
+ */
+export function reconnectWithBackoff<T>(onRetry: (attempt: number) => void): MonoTypeOperatorFunction<T> {
+  return retry({
+    count: WEBSOCKET_MAX_RECONNECT_ATTEMPTS,
+    delay: (error: unknown, attempt) => {
+      if (error instanceof CameraStreamError && error.code === WEBSOCKET_POLICY_VIOLATION_CODE) {
+        return throwError(() => error);
+      }
 
-  connect(cameraId: string): Observable<Blob> {
-    return new Observable<Blob>((subscriber) => {
-      const socket = new WebSocket(this.buildCameraUrl(cameraId));
-      socket.binaryType = 'blob';
-      let keepAliveIntervalId: ReturnType<typeof setInterval> | null = null;
-      let wasOpened = false;
-      let receivedFrame = false;
-
-      socket.onopen = () => {
-        wasOpened = true;
-        keepAliveIntervalId = setInterval(() => {
-          if (socket.readyState === WebSocket.OPEN) {
-            socket.send('ping');
-          }
-        }, WEBSOCKET_KEEPALIVE_INTERVAL_MS);
-      };
-
-      socket.onmessage = (event: MessageEvent<Blob>) => {
-        if (event.data instanceof Blob) {
-          receivedFrame = true;
-          subscriber.next(event.data);
-        }
-      };
-
-      socket.onerror = () => {
-        if (!subscriber.closed) {
-          subscriber.error(
-            new CameraStreamError(`WebSocket error for camera ${cameraId}`, 1006, wasOpened, receivedFrame),
-          );
-        }
-      };
-
-      socket.onclose = (event) => {
-        if (subscriber.closed) {
-          return;
-        }
-
-        if (receivedFrame && event.wasClean) {
-          subscriber.complete();
-          return;
-        }
-
-        subscriber.error(new CameraStreamError(`WebSocket closed for camera ${cameraId}`,
-            event.code,
-            wasOpened,
-            receivedFrame,
-          ),
-        );
-      };
-
-      return () => {
-        if (keepAliveIntervalId !== null) {
-          clearInterval(keepAliveIntervalId);
-        }
-
-        socket.onopen = null;
-        socket.onmessage = null;
-        socket.onerror = null;
-        socket.onclose = null;
-
-        if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
-          socket.close();
-        }
-      };
-    });
-  }
-
-  private buildCameraUrl(cameraId: string): string {
-    const { hostname, protocol } = this.document.location;
-    const websocketProtocol = protocol === 'https:' ? 'wss:' : 'ws:';
-
-    return `${websocketProtocol}//${hostname}:${WEBSOCKET_BACKEND_PORT}${WEBSOCKET_CAMERA_PATH}/${cameraId}`;
-  }
+      onRetry(attempt);
+      return timer(Math.min(WEBSOCKET_RECONNECT_DELAY_MS * 2 ** (attempt - 1), WEBSOCKET_MAX_RECONNECT_DELAY_MS));
+    },
+  });
 }

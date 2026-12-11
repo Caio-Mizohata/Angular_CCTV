@@ -149,8 +149,8 @@ Substitua `{channel}` pelo número do canal do DVR:
 | --- | --- |
 | Porta do backend usada pelo frontend (`8000`) | `frontend/src/app/core/constants/websocket.constants.ts` |
 | Endereço e porta em que o backend escuta | `backend/src/app.py` (`uvicorn.run(...)`) |
-| Resolução da captura (`640x480`) e timeout RTSP | `backend/src/services/camera_service.py` |
-| Dimensão do canvas do card (`640x360`) | `frontend/src/app/core/constants/camera.constants.ts` |
+| Resolução da captura (`1280x720`), qualidade JPEG (`92`) e timeout RTSP | `backend/src/services/camera_service.py` |
+| Dimensão do canvas do card (`1280x720`) | `frontend/src/app/core/constants/camera.constants.ts` |
 
 ## Acesso por outros dispositivos da rede
 
@@ -191,12 +191,10 @@ flowchart LR
 1. O usuário cadastra as URLs RTSP em **Configurações**; o frontend persiste via `/api/cameras` no SQLite.
 2. Para cada câmera ativa, o frontend abre um WebSocket enviando apenas o `id` da câmera.
 3. O backend consulta a URL completa no banco (fechando com código `1008` caso inexistente ou desativada) e inicia uma thread de captura compartilhada entre clientes da mesma URL.
-4. O OpenCV lê e redimensiona os frames (`640x480`), codifica em JPEG e descarta quadros intermediários enquanto o envio anterior está em andamento para evitar acúmulo de latência.
-5. O frontend decodifica com `createImageBitmap` e desenha no `<canvas>` de cada card.
+4. O OpenCV lê e redimensiona os frames (`1280x720`), codifica em JPEG (qualidade `92`) e descarta quadros intermediários enquanto o envio anterior está em andamento para evitar acúmulo de latência.
+5. O frontend decodifica com `createImageBitmap` e desenha no `<canvas>` de cada card (`1280x720`, 16:9).
 6. Em paralelo, um processo **ffmpeg** sob demanda extrai o áudio em PCM (`s16le`, `16 kHz`, mono) e envia pelo WebSocket de áudio.
 7. Quando o último cliente de uma câmera desconecta, a captura correspondente é encerrada automaticamente.
-
-> **Nota:** a captura no backend usa `640x480` (4:3) enquanto o `<canvas>` do card usa `640x360` (16:9). Para evitar achatamento vertical em câmeras 4:3, ajuste ambas as camadas para a mesma proporção.
 
 ### Estrutura do projeto
 

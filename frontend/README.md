@@ -6,7 +6,7 @@ Dashboard de monitoramento CCTV em tempo real desenvolvido com **Angular 21**, *
 
 - **Angular 21.2** — Componentes Standalone, controle de fluxo nativo (`@if`, `@for`) e `ChangeDetectionStrategy.OnPush` em toda a árvore de componentes.
 - **Angular Signals** — Gerenciamento de estado reativo (`signal`, `computed`, `effect`, `input`, `output`, `viewChild`).
-- **HTML5 Canvas + `createImageBitmap`** — Decodificação assíncrona de blobs JPEG e renderização 2D acelerada (`{ alpha: false }`), preenchendo 100% do canvas de **`640x360` (16:9)** do card (a partir dos frames **`640x480`** enviados pelo backend).
+- **HTML5 Canvas + `createImageBitmap`** — Decodificação assíncrona de blobs JPEG e renderização 2D acelerada (`{ alpha: false }`), preenchendo 100% do canvas de **`1280x720` (16:9)** do card (a partir dos frames **`1280x720`** enviados pelo backend).
 - **RxJS** — Controle de ciclo de vida da conexão WebSocket, reconexão com backoff exponencial (`retry` + `timer`) e cancelamento automático via cleanup de efeito.
 - **Vitest** — Testes unitários rápidos integrados ao builder do Angular CLI.
 
@@ -48,11 +48,11 @@ frontend/src/app/
 
 ### 1. Câmeras e Tamanho de Tela do Card (`src/app/core/constants/camera.constants.ts`)
 
-As dimensões do `<canvas>` no frontend são definidas em **`640x360` (16:9)** para preencher completamente o card da câmera com o frame capturado pelo backend (**`640x480`**):
+As dimensões do `<canvas>` no frontend são definidas em **`1280x720` (16:9)** para preencher completamente o card da câmera com o frame capturado pelo backend (**`1280x720`**):
 
 ```ts
-export const CAMERA_CANVAS_WIDTH = 640;
-export const CAMERA_CANVAS_HEIGHT = 360;
+export const CAMERA_CANVAS_WIDTH: number = 1280;
+export const CAMERA_CANVAS_HEIGHT: number = 720;
 ```
 
 A lista de câmeras não fica no código: é cadastrada pelo botão **Configurações** da toolbar (componente `camera-settings`) e salva no SQLite do backend pela API `/api/cameras`, através do `CameraConfigService`. Cada câmera tem:

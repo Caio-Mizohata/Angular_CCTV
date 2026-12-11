@@ -75,8 +75,8 @@ class CameraService:
                 if pending_send is not None and not pending_send.done():
                     continue
 
-                frame = cv2.resize(frame, (640, 480))
-                encoded, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                frame = cv2.resize(frame, (1280, 720))
+                encoded, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
                 if not encoded:
                     continue
 

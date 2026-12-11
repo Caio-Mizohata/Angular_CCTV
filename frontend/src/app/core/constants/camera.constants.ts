@@ -1,5 +1,5 @@
-export const CAMERA_CANVAS_WIDTH: number = 640;
-export const CAMERA_CANVAS_HEIGHT: number = 360;
+export const CAMERA_CANVAS_WIDTH: number = 1280;
+export const CAMERA_CANVAS_HEIGHT: number = 720;
 
 // Espelhadas em backend/src/schemas/camera_schemas.py.
 export const CAMERA_LABEL_MAX_LENGTH: number = 40;
